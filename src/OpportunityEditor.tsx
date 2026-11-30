@@ -7,7 +7,7 @@ import type { AddSubcategory } from './OpportunityCategoryCatalog';
 import { opportunityDurationLabel, currency, dateOnly, opportunityDraft, opportunityFields, opportunityPayload, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategoryCatalog, type OpportunityField } from './opportunityFields';
 
 const opportunityEditorFields = opportunityFields.filter(([field]) => field !== 'linkedPropertyName');
-const requesterDepartments = ['Operaciones', 'Comercial', 'Health Department'];
+const requesterDepartments = ['Operations', 'Commercial', 'Health Department'];
 
 function AssignedTechnicianSelect({ label, value, onChange }: { label: string; value: string; onChange: (name: string) => void }) {
   const [names, setNames] = useState<string[] | null>(null);
