@@ -2,10 +2,11 @@
 .opportunities-page :is(button, input, select, textarea, summary):focus-visible { outline: 2px solid #307dff; outline-offset: 3px; }
 .opportunities-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .opportunities-page .opportunities-header { align-items: center; gap: 22px; margin-bottom: 26px; }.opportunities-header > div:first-child { min-width: 0; }
+.opportunities-page .opportunities-main-header { align-items: flex-end; }
 .opportunities-page .opportunities-header .area-eyebrow { color: #0866ff; font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .opportunities-page .opportunities-header h1 { margin: 3px 0; color: #0c1530; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
 .opportunities-page .opportunities-header p { margin: 0; color: #52627b; font-size: 14px; line-height: 1.5; }
-.opportunities-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.opportunities-header-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 12px; margin-inline-start: auto; }
 .opportunities-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; border: 1px solid transparent; border-radius: 8px; padding: 9px 16px; font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }.opportunities-button .workspace-icon { width: 18px; height: 18px; }
 .opportunities-button-primary { background: #0866ff; color: #fff; }.opportunities-button-primary:hover { background: #0054df; }.opportunities-button-secondary { border-color: #dce3ef; background: #fff; color: #243553; }.opportunities-button-secondary:hover { background: #f6f9fe; }
 .opportunities-button:disabled, .opportunities-text-action:disabled { opacity: .5; cursor: default; }

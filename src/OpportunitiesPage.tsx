@@ -178,7 +178,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     onBack={() => setBilling(false)} onRecorded={() => setVersion(value => value + 1)} />;
 
   return <div className="page app-page opportunities-page">{sidebar}
-    <header className="area-page-header opportunities-header">
+    <header className="area-page-header opportunities-header opportunities-main-header">
       <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div>
       {canEdit && <div className="opportunities-header-actions">
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setCatalogOpen(true)}><WorkspaceIcon name="layers" />Category catalog</button>
