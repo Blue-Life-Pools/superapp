@@ -78,7 +78,7 @@ export function OpportunityPropertyPicker({ properties, value, onSelect, onSearc
         }}><WorkspaceIcon name="chevron-right" /></button>
       {open && <div className="opportunity-property-picker-menu">
         {onSearch && <span className="opportunities-search-directory-label">Properties</span>}
-        <ul id={listId} ref={list} role="listbox" aria-label="Active properties">
+        <ul id={listId} ref={list} role="listbox" aria-label={onSearch ? 'Properties' : 'Active properties'}>
           {matches.map((name, index) => <li id={listId + '-' + index} key={name} role="option" aria-selected={name === (onSearch ? selectedProperty : value)}
             className={active === index ? 'is-highlighted' : undefined} onMouseDown={event => event.preventDefault()} onClick={() => choose(name)}>{name}</li>)}
         </ul>

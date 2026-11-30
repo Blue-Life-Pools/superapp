@@ -56,7 +56,6 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   const [editing, setEditing] = useState<Opportunity | 'new' | null>(null), [viewOnly, setViewOnly] = useState(false);
   const [integrationOpen, setIntegrationOpen] = useState(false), [integration, setIntegration] = useState<OpportunityMailStatus | null>(null);
   const [billing, setBilling] = useState(false);
-  const [propertyPicked, setPropertyPicked] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)); query.set('page', String(page)); query.set('limit', String(limit));
   const queryString = query.toString();
@@ -77,13 +76,11 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   }, []);
   function changeFilter(field: keyof Filters, value: string) { setFilters((current) => ({ ...current, [field]: value })); setPage(1); }
   function searchOpportunities(search: string) {
-    setFilters(current => ({ ...current, search, property: propertyPicked ? '' : current.property }));
-    setPropertyPicked(false);
+    setFilters(current => ({ ...current, search, property: '' }));
     setPage(1);
   }
   function filterByProperty(property: string) {
     setFilters(current => ({ ...current, property, search: '' }));
-    setPropertyPicked(true);
     setPage(1);
   }
   function showEditor(item: Opportunity | 'new', view = false) { setEditing(item); setViewOnly(view); setError(''); }
@@ -121,13 +118,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   function chooseColumns(next: OpportunityField[]) { if (!next.length) return; setColumns(next); try { localStorage.setItem(columnsKey, JSON.stringify(next)); } catch { /* The current view still works without browser storage. */ } }
   const fields = columns.flatMap((key) => opportunityFields.filter(([field]) => field === key));
   const propertyOptions = [...new Set(properties.map(name => name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const directoryProperties = uniquePropertyNames(properties);
-  const recordedProperties = new Set(data.facets.properties.map(propertyNameKey));
-  const propertyFilters = uniquePropertyNames([
-    ...directoryProperties.filter(name => recordedProperties.has(propertyNameKey(name))),
-    ...data.facets.properties,
-    filters.property,
-  ]);
+  const searchProperties = uniquePropertyNames([...properties, ...data.facets.properties]);
   const statusOptions = [...new Set([...opportunityStatuses, ...data.facets.statuses])];
   function cell(item: Opportunity, field: OpportunityField, kind: string) {
     if (kind === 'status') {
@@ -150,7 +141,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     <header className="area-page-header opportunities-header"><div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div><div className="opportunities-header-actions"><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoicing</button>{canEdit && <><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setIntegrationOpen(true)}><WorkspaceIcon name="mail" />Email intake</button><button type="button" className="opportunities-button opportunities-button-secondary" disabled={busy} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="upload" />Import CSV</button><button type="button" className="opportunities-button opportunities-button-primary" disabled={busy} onClick={() => showEditor('new')}><WorkspaceIcon name="plus" />New opportunity</button><input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label="Import opportunities CSV" onChange={(event) => void importCsv(event.target.files?.[0])} /></>}</div></header>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}<button type="button" onClick={() => setVersion((value) => value + 1)}>Retry</button></p>}{message && <p className="opportunities-message" role="status">{message}<button type="button" aria-label="Dismiss message" onClick={() => setMessage('')}><WorkspaceIcon name="close" /></button></p>}
     <section className="opportunities-kpis" aria-label="Opportunity quick views">{([['', 'All opportunities', data.stats.all, 'layers', 'all'], ['Pending', 'Pending', data.stats.pending, 'clock', 'pending'], ['Accepted', 'Accepted', data.stats.accepted, 'check-circle', 'accepted'], ['Converted', 'Converted', data.stats.converted, 'contract', 'converted']] as const).map(([value, label, count, icon, tone]) => <button type="button" key={value} className={`opportunity-kpi opportunity-kpi-${tone}`} aria-pressed={filters.status === value} onClick={() => changeFilter('status', value)}><span className="opportunity-kpi-icon"><WorkspaceIcon name={icon} /></span><span><span>{label}</span><strong>{count.toLocaleString()}</strong></span></button>)}</section>
-    <section className="opportunities-filters" aria-label="Opportunity filters"><OpportunityPropertyPicker properties={directoryProperties} value={propertyPicked ? filters.property : filters.search} selectedProperty={propertyPicked ? filters.property : undefined} onSearch={searchOpportunities} onSelect={filterByProperty} /><label><span className="opportunities-sr-only">Status filter</span><select aria-label="Status filter" value={filters.status} onChange={(event) => changeFilter('status', event.target.value)}><option value="">All statuses</option>{data.facets.statuses.map((status) => <option key={status}>{status}</option>)}{data.facets.hasUnspecifiedStatus && <option value="__NOT_RECORDED__">Not recorded</option>}</select></label><label><select aria-label="Property filter" value={propertyNameKey(filters.property)} onChange={(event) => { setPropertyPicked(false); changeFilter('property', propertyFilters.find(name => propertyNameKey(name) === event.target.value) ?? ''); }}><option value="">All properties</option>{propertyFilters.map((name) => <option key={name} value={propertyNameKey(name)}>{name}</option>)}</select></label><label><select aria-label="Category filter" value={filters.category} onChange={(event) => changeFilter('category', event.target.value)}><option value="">All categories</option>{data.facets.categories.map((name) => <option key={name}>{name}</option>)}</select></label><button type="button" className="opportunities-text-action" onClick={() => { setFilters(emptyFilters); setPropertyPicked(false); setPage(1); }}>Clear filters</button>
+    <section className="opportunities-filters" aria-label="Opportunity filters"><OpportunityPropertyPicker properties={searchProperties} value={filters.property || filters.search} selectedProperty={filters.property} onSearch={searchOpportunities} onSelect={filterByProperty} /><label><span className="opportunities-sr-only">Status filter</span><select aria-label="Status filter" value={filters.status} onChange={(event) => changeFilter('status', event.target.value)}><option value="">All statuses</option>{data.facets.statuses.map((status) => <option key={status}>{status}</option>)}{data.facets.hasUnspecifiedStatus && <option value="__NOT_RECORDED__">Not recorded</option>}</select></label><label><select aria-label="Category filter" value={filters.category} onChange={(event) => changeFilter('category', event.target.value)}><option value="">All categories</option>{data.facets.categories.map((name) => <option key={name}>{name}</option>)}</select></label><button type="button" className="opportunities-text-action" onClick={() => { setFilters(emptyFilters); setPage(1); }}>Clear filters</button>
       <div className="opportunities-filter-tools"><button type="button" aria-expanded={moreFilters} onClick={() => setMoreFilters(!moreFilters)}><WorkspaceIcon name="sliders" />More filters</button></div>
       {moreFilters && <div className="opportunities-more-filters"><label>Contractor<select aria-label="Contractor filter" value={filters.contractor} onChange={(event) => changeFilter('contractor', event.target.value)}><option value="">All contractors</option>{data.facets.contractors.map((value) => <option key={value}>{value}</option>)}<option value="__NOT_RECORDED__">Not recorded</option></select></label><label>Assigned technician<select aria-label="Technician filter" value={filters.technician} onChange={(event) => changeFilter('technician', event.target.value)}><option value="">All technicians</option>{data.facets.technicians.map((value) => <option key={value}>{value}</option>)}<option value="__NOT_RECORDED__">Not recorded</option></select></label><label>Created / received from<input type="date" aria-label="Created from" value={filters.from} onChange={(event) => changeFilter('from', event.target.value)} /></label><label>To<input type="date" aria-label="Created to" value={filters.to} min={filters.from || undefined} onChange={(event) => changeFilter('to', event.target.value)} /></label></div>}
     </section>
