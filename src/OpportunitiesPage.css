@@ -77,7 +77,7 @@
 .opportunity-classification .opportunity-category-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .opportunity-category-list > span > button { border: 0; border-radius: 4px; padding-inline: 3px; background: transparent; color: #253754; font: inherit; cursor: pointer; }
 .opportunity-subcategory-search { min-width: 0; }
-.opportunity-approval-duration { padding-block: 10px; }
+.opportunity-duration-value { padding-block: 10px; }
 .opportunities-page .opportunity-subcategory-search .workspace-search > input.workspace-search-input { min-height: 40px; padding-block: 8px; font-size: 13px; }
 .opportunity-subcategory-menu { margin-top: 4px; border: 1px solid #d4ddeb; border-radius: 8px; padding: 4px; background: #fff; }
 .opportunity-subcategory-menu ul { max-height: 175px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
