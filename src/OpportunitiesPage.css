@@ -71,14 +71,21 @@
 .opportunity-catalog-list summary { cursor: pointer; color: #253754; font-size: 14px; font-weight: 550; }
 .opportunity-catalog-list summary small { margin-inline-start: 6px; color: #60708a; font-size: 11px; }
 .opportunity-catalog-list p, .opportunity-catalog-list ul, .opportunity-catalog-empty { margin-block: 8px 0; color: #52627b; font-size: 13px; }
-.opportunity-classification { display: grid; gap: 10px; min-width: 0; }
-.opportunity-classification > div { display: grid; gap: 5px; min-width: 0; }
+.opportunity-classification { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; align-items: start; min-width: 0; }
+.opportunity-classification > div { display: grid; gap: 6px; min-width: 0; }
 .opportunity-classification > div > span, .opportunity-classification small { color: #60708a; font-size: 12px; }
 .opportunity-classification .opportunity-category-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .opportunity-category-list > span > button { border: 0; border-radius: 4px; padding-inline: 3px; background: transparent; color: #253754; font: inherit; cursor: pointer; }
-.opportunity-subcategory-search { width: min(470px, 100%); }
+.opportunity-subcategory-search { min-width: 0; }
+.opportunities-page .opportunity-subcategory-search .workspace-search > input.workspace-search-input { min-height: 40px; padding-block: 8px; font-size: 13px; }
 .opportunity-subcategory-menu { margin-top: 4px; border: 1px solid #d4ddeb; border-radius: 8px; padding: 4px; background: #fff; }
 .opportunity-subcategory-menu ul { max-height: 175px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .opportunity-subcategory-menu li > button { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; border: 0; border-radius: 4px; padding: 8px; background: #fff; color: #253754; font: inherit; font-size: 13px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .opportunity-subcategory-menu li > button:is(:hover, :focus-visible) { background: #edf4ff; }
 .opportunity-subcategory-menu p, .opportunity-subcategory-menu .opportunity-catalog-form { margin: 0; padding: 6px; color: #52627b; font-size: 12px; }
+@media (min-width: 601px) and (max-width: 1000px) {
+  .opportunity-estimate-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .opportunity-classification { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+}
