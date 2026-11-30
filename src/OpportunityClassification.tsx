@@ -46,10 +46,6 @@ export function OpportunityClassification({ catalog, selected, legacyLabels, vie
 
   return <div className="opportunity-classification">
     <div>
-      <span>Categories</span>
-      <div className="opportunity-category-list">{categories.length ? categories.map(name => <span key={name}>{name}</span>) : <small>—</small>}</div>
-    </div>
-    <div>
       <span>Subcategories</span>
       {viewOnly ? (!selected.length && <small>—</small>) : <div className="opportunity-subcategory-search" onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -79,6 +75,10 @@ export function OpportunityClassification({ catalog, selected, legacyLabels, vie
       {!!selected.length && <div className="opportunity-category-list">{selected.map(entry => <span key={entry.id} title={entry.category.name}>
         {entry.name}{!viewOnly && <button type="button" disabled={adding} aria-label={`Remove ${entry.name} from ${entry.category.name}`} onClick={() => onChange(selected.filter(current => current.id !== entry.id))}>×</button>}
       </span>)}</div>}
+    </div>
+    <div>
+      <span>Categories</span>
+      <div className="opportunity-category-list">{categories.length ? categories.map(name => <span key={name}>{name}</span>) : <small>—</small>}</div>
     </div>
     {!!legacyLabels.length && <div className="opportunity-field-wide"><span>Existing labels</span><div className="opportunity-category-list">{legacyLabels.map(label => <span key={label}>{label}</span>)}</div></div>}
   </div>;
