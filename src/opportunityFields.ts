@@ -21,14 +21,21 @@ export function opportunityCategoryNames(item: Pick<Opportunity, 'categories' | 
   return [...new Set([...item.categories, ...(item.subcategories ?? []).map(entry => entry.category.name)])];
 }
 export type OpportunityDraft = Record<OpportunityField, string>;
-export const defaultOpportunityColumns: OpportunityField[] = ['creationDate', 'estimateNumber', 'propertyName', 'name', 'estimateAmount', 'status', 'categories'];
+export const defaultOpportunityColumns: OpportunityField[] = ['creationDate', 'estimateNumber', 'propertyName', 'name', 'estimateAmount', 'status', 'approvalTime', 'categories'];
 export const opportunityStatuses = ['Pending', 'Accepted', 'Converted', 'Declined', 'Repair Done', 'N/A'];
 export const dateOnly = (value: string | null) => value ? new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US') : '—';
 export const currency = (value: string | null) => value === null || value === '' ? '—' : Number(value).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 export const opportunityText = (value: string | null) => (value || '').replace(/<br\s*\/?\s*>/gi, '\n').replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'");
+export function approvalDurationLabel(creationDate: string | null, approvalDate: string | null) {
+  if (!creationDate || !approvalDate) return '—';
+  const utcDate = (date: string) => Date.parse(date.slice(0, 10) + 'T00:00:00Z');
+  const days = (utcDate(approvalDate) - utcDate(creationDate)) / 86_400_000;
+  if (!Number.isInteger(days) || days < 0) return '—';
+  return days === 1 ? '1 day' : `${days} days`;
+}
 export function opportunityDraft(item: Partial<Opportunity> | null): OpportunityDraft {
   return Object.fromEntries(opportunityFields.map(([field, , kind]) => [field, item ? kind === 'date' ? item[field]?.toString().slice(0, 10) || '' : field === 'categories' ? (item.categories || []).join(', ') : field === 'inSkimmer' ? item.inSkimmer == null ? '' : String(item.inSkimmer) : item[field] ?? (field === 'status' && item.status === undefined ? 'Pending' : '') : field === 'status' ? 'Pending' : ''])) as OpportunityDraft;
 }
 export function opportunityPayload(draft: OpportunityDraft): Record<string, string | string[] | boolean | null> {
-  return Object.fromEntries(opportunityFields.map(([field]) => [field, field === 'categories' ? draft.categories.split(',').map((value) => value.trim()).filter(Boolean) : field === 'inSkimmer' ? draft.inSkimmer === '' ? null : draft.inSkimmer === 'true' : draft[field].trim() || null]));
+  return Object.fromEntries(opportunityFields.filter(([field]) => field !== 'approvalTime').map(([field]) => [field, field === 'categories' ? draft.categories.split(',').map((value) => value.trim()).filter(Boolean) : field === 'inSkimmer' ? draft.inSkimmer === '' ? null : draft.inSkimmer === 'true' : draft[field].trim() || null]));
 }

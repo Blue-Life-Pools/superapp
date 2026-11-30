@@ -8,7 +8,7 @@ import { OpportunityCategoryCatalog } from './OpportunityCategoryCatalog';
 import { OpportunityMailDialog, type OpportunityMailStatus } from './OpportunityMailDialog';
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
-import { currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
+import { approvalDurationLabel, currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
 import './OpportunitiesPage.css';
 
 type Filters = { search: string; status: string; property: string; category: string; contractor: string; technician: string; from: string; to: string; sort: string; direction: string };
@@ -153,6 +153,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
         ? <select aria-label={`Status for estimate ${item.estimateNumber || item.id}`} disabled={busy || loading} className={statusClass} value={item.status || ''} onChange={(event) => void changeStatus(item, event.target.value)}><option value="">Not recorded</option>{statusOptions.map((status) => <option key={status}>{status}</option>)}</select>
         : <span className={statusClass + ' opportunity-status-readonly'}>{item.status || 'Not recorded'}</span>;
     }
+    if (field === 'approvalTime') return approvalDurationLabel(item.creationDate, item.approvalDate);
     if (kind === 'money') return <span className="opportunity-money">{currency(item[field] as string | null)}</span>;
     if (kind === 'date') return dateOnly(item[field] as string | null);
     if (field === 'categories') {
