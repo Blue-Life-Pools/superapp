@@ -4,10 +4,11 @@ import { OpportunityPropertyPicker } from './OpportunityPropertyPicker';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { WorkspaceActionsMenu } from './WorkspaceActionsMenu';
 import { OpportunityEditor } from './OpportunityEditor';
+import { OpportunityCategoryCatalog } from './OpportunityCategoryCatalog';
 import { OpportunityMailDialog, type OpportunityMailStatus } from './OpportunityMailDialog';
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
-import { currency, dateOnly, defaultOpportunityColumns, opportunityFields, opportunityStatuses, opportunityText, type Opportunity, type OpportunityField, type opportunityPayload } from './opportunityFields';
+import { currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
 import './OpportunitiesPage.css';
 
 type Filters = { search: string; status: string; property: string; category: string; contractor: string; technician: string; from: string; to: string; sort: string; direction: string };
@@ -56,6 +57,10 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   const [editing, setEditing] = useState<Opportunity | 'new' | null>(null), [viewOnly, setViewOnly] = useState(false);
   const [integrationOpen, setIntegrationOpen] = useState(false), [integration, setIntegration] = useState<OpportunityMailStatus | null>(null);
   const [billing, setBilling] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalog, setCatalog] = useState<CategoryCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState('');
+  const [catalogVersion, setCatalogVersion] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)); query.set('page', String(page)); query.set('limit', String(limit));
   const queryString = query.toString();
@@ -69,6 +74,14 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [queryString, version]);
   useEffect(() => { if (canEdit) void request<typeof integration>('/integration').then(setIntegration).catch(() => undefined); }, [canEdit, version]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setCatalogError('');
+    void request<CategoryCatalog>('/category-catalog', { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setCatalog(result); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setCatalogError(failure.message); });
+    return () => controller.abort();
+  }, [catalogVersion, version]);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === 'visible') setVersion(value => value + 1); };
     const timer = window.setInterval(refresh, 60000); window.addEventListener('focus', refresh);
@@ -84,6 +97,19 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     setPage(1);
   }
   function showEditor(item: Opportunity | 'new', view = false) { setEditing(item); setViewOnly(view); setError(''); }
+  function retryCatalog() { setCatalogVersion(value => value + 1); }
+  async function addCategory(name: string) {
+    const category = await request<OpportunityCategory>('/category-catalog', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    setCatalog(current => current?.some(item => item.id === category.id) ? current : [...(current ?? []), { ...category, subcategories: [] }].sort((a, b) => a.name.localeCompare(b.name)));
+    retryCatalog();
+  }
+  async function addSubcategory(categoryId: string, name: string) {
+    const { category, ...entry } = await request<OpportunitySubcategory>(`/category-catalog/${encodeURIComponent(categoryId)}/subcategories`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+    setCatalog(current => current?.map(item => item.id === category.id && !item.subcategories.some(subcategory => subcategory.id === entry.id)
+      ? { ...item, subcategories: [...item.subcategories, entry].sort((a, b) => a.name.localeCompare(b.name)) } : item) ?? null);
+    retryCatalog();
+    return { ...entry, category };
+  }
   async function openMapOpportunity(id: string) {
     if (busy) return; setBusy(true); setError('');
     try { showEditor(await request<Opportunity>(`/${encodeURIComponent(id)}`), true); }
@@ -129,7 +155,10 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     }
     if (kind === 'money') return <span className="opportunity-money">{currency(item[field] as string | null)}</span>;
     if (kind === 'date') return dateOnly(item[field] as string | null);
-    if (field === 'categories') return <span className="opportunity-category-list" title={item.categories.join(', ')}>{item.categories.slice(0, 2).map((category) => <span key={category}>{category}</span>)}{item.categories.length > 2 && <small>+{item.categories.length - 2}</small>}{!item.categories.length && '—'}</span>;
+    if (field === 'categories') {
+      const categories = opportunityCategoryNames(item);
+      return <span className="opportunity-category-list" title={categories.join(', ')}>{categories.slice(0, 2).map(category => <span key={category}>{category}</span>)}{categories.length > 2 && <small>+{categories.length - 2}</small>}{!categories.length && '—'}</span>;
+    }
     if (field === 'inSkimmer') return item.inSkimmer === null ? '—' : item.inSkimmer ? 'Yes' : 'No';
     if (field === 'propertyName' || field === 'name') return <button type="button" className={`opportunity-text-button${field === 'propertyName' ? ' opportunity-property-name' : ''}`} onClick={() => showEditor(item, true)} title={opportunityText(item[field])}>{opportunityText(item[field]) || '—'}</button>;
     return item[field] || '—';
@@ -138,7 +167,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
     onBack={() => setBilling(false)} onRecorded={() => setVersion(value => value + 1)} />;
 
   return <div className="page app-page opportunities-page">{sidebar}
-    <header className="area-page-header opportunities-header"><div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div><div className="opportunities-header-actions"><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoicing</button>{canEdit && <><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setIntegrationOpen(true)}><WorkspaceIcon name="mail" />Email intake</button><button type="button" className="opportunities-button opportunities-button-secondary" disabled={busy} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="upload" />Import CSV</button><button type="button" className="opportunities-button opportunities-button-primary" disabled={busy} onClick={() => showEditor('new')}><WorkspaceIcon name="plus" />New opportunity</button><input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label="Import opportunities CSV" onChange={(event) => void importCsv(event.target.files?.[0])} /></>}</div></header>
+    <header className="area-page-header opportunities-header"><div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div><div className="opportunities-header-actions"><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoicing</button>{canEdit && <><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setCatalogOpen(true)}><WorkspaceIcon name="layers" />Category catalog</button><button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setIntegrationOpen(true)}><WorkspaceIcon name="mail" />Email intake</button><button type="button" className="opportunities-button opportunities-button-secondary" disabled={busy} onClick={() => fileInput.current?.click()}><WorkspaceIcon name="upload" />Import CSV</button><button type="button" className="opportunities-button opportunities-button-primary" disabled={busy} onClick={() => showEditor('new')}><WorkspaceIcon name="plus" />New opportunity</button><input ref={fileInput} type="file" accept=".csv,text/csv" hidden aria-label="Import opportunities CSV" onChange={(event) => void importCsv(event.target.files?.[0])} /></>}</div></header>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}<button type="button" onClick={() => setVersion((value) => value + 1)}>Retry</button></p>}{message && <p className="opportunities-message" role="status">{message}<button type="button" aria-label="Dismiss message" onClick={() => setMessage('')}><WorkspaceIcon name="close" /></button></p>}
     <section className="opportunities-kpis" aria-label="Opportunity quick views">{([['', 'All opportunities', data.stats.all, 'layers', 'all'], ['Pending', 'Pending', data.stats.pending, 'clock', 'pending'], ['Accepted', 'Accepted', data.stats.accepted, 'check-circle', 'accepted'], ['Converted', 'Converted', data.stats.converted, 'contract', 'converted']] as const).map(([value, label, count, icon, tone]) => <button type="button" key={value} className={`opportunity-kpi opportunity-kpi-${tone}`} aria-pressed={filters.status === value} onClick={() => changeFilter('status', value)}><span className="opportunity-kpi-icon"><WorkspaceIcon name={icon} /></span><span><span>{label}</span><strong>{count.toLocaleString()}</strong></span></button>)}</section>
     <section className="opportunities-filters" aria-label="Opportunity filters"><OpportunityPropertyPicker properties={searchProperties} value={filters.property || filters.search} selectedProperty={filters.property} onSearch={searchOpportunities} onSelect={filterByProperty} /><label><span className="opportunities-sr-only">Status filter</span><select aria-label="Status filter" value={filters.status} onChange={(event) => changeFilter('status', event.target.value)}><option value="">All statuses</option>{data.facets.statuses.map((status) => <option key={status}>{status}</option>)}{data.facets.hasUnspecifiedStatus && <option value="__NOT_RECORDED__">Not recorded</option>}</select></label><label><select aria-label="Category filter" value={filters.category} onChange={(event) => changeFilter('category', event.target.value)}><option value="">All categories</option>{data.facets.categories.map((name) => <option key={name}>{name}</option>)}</select></label><button type="button" className="opportunities-text-action" onClick={() => { setFilters(emptyFilters); setPage(1); }}>Clear filters</button>
@@ -150,7 +179,8 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
       <div className="opportunities-table-wrap" aria-busy={loading}><table className="opportunities-table" style={{ minWidth: fields.reduce((sum, [, , , , width]) => sum + width, 50) }}><colgroup>{fields.map(([field, , , , width]) => <col key={field} style={{ width }} />)}<col style={{ width: 50 }} /></colgroup><thead><tr>{fields.map(([field, label]) => <th key={field}>{label}</th>)}<th aria-label="Actions" /></tr></thead><tbody>{loading && !data.items.length ? <tr><td colSpan={fields.length + 1} className="opportunities-empty">Loading opportunities…</td></tr> : data.items.length ? data.items.map((item) => <tr key={item.id}>{fields.map(([field, , kind]) => <td key={field}>{cell(item, field, kind)}</td>)}<td className="opportunities-action-cell"><WorkspaceActionsMenu label={`Actions for opportunity ${item.id}`} disabled={busy || loading} actions={[{ label: 'View details', icon: 'info', onSelect: () => showEditor(item, true) }, ...(canEditWork ? [{ label: 'Edit opportunity', icon: 'edit' as const, onSelect: () => showEditor(item) }] : []), ...(canDelete ? [{ label: 'Delete opportunity', icon: 'trash' as const, danger: true, onSelect: () => void remove(item) }] : [])]} /></td></tr>) : <tr><td colSpan={fields.length + 1} className="opportunities-empty">No opportunities match these filters.</td></tr>}</tbody></table></div>
       <footer className="opportunities-pagination">{canEdit && <button type="button" className="opportunities-intake-link" onClick={() => setIntegrationOpen(true)}><WorkspaceIcon name="mail" />Email intake</button>}<label>Rows<select aria-label="Rows per page" value={limit} onChange={(event) => { setLimit(Number(event.target.value)); setPage(1); }}>{[25, 50, 100].map((size) => <option key={size}>{size}</option>)}</select></label><span>{data.total ? (data.page - 1) * data.limit + 1 : 0}–{Math.min(data.page * data.limit, data.total)} of {data.total.toLocaleString()}</span><button type="button" className="opportunities-icon-action" aria-label="Previous opportunities" disabled={loading || data.page <= 1} onClick={() => setPage(data.page - 1)}><WorkspaceIcon name="chevron-left" /></button><button type="button" className="opportunities-icon-action" aria-label="Next opportunities" disabled={loading || data.page * data.limit >= data.total} onClick={() => setPage(data.page + 1)}><WorkspaceIcon name="chevron-right" /></button></footer>
     </section>
-    {editing && <OpportunityEditor key={`${editing === 'new' ? 'new' : editing.id}-${viewOnly}`} item={editing === 'new' ? null : editing} viewOnly={viewOnly} properties={propertyOptions} statuses={data.facets.statuses} onClose={() => setEditing(null)} onSave={save} canEditInvoice={canEdit} onEdit={canEditWork ? () => setViewOnly(false) : undefined} />}
-    {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
+    {canEdit && catalogOpen && <OpportunityCategoryCatalog catalog={catalog} loadError={catalogError} onRetry={retryCatalog} onAddCategory={addCategory} onAddSubcategory={addSubcategory} onClose={() => setCatalogOpen(false)} />}
+    {editing && <OpportunityEditor key={`${editing === 'new' ? 'new' : editing.id}-${viewOnly}`} item={editing === 'new' ? null : editing} viewOnly={viewOnly} properties={propertyOptions} statuses={data.facets.statuses} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setEditing(null)} onSave={save} canEditInvoice={canEdit} onEdit={canEditWork ? () => setViewOnly(false) : undefined} />}
+    {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
   </div>;
 }

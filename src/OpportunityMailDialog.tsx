@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { API_URL, apiFetch } from './api';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { OpportunityEditor } from './OpportunityEditor';
-import { currency, dateOnly, type Opportunity, type opportunityPayload } from './opportunityFields';
+import type { AddSubcategory } from './OpportunityCategoryCatalog';
+import { currency, dateOnly, type Opportunity, type OpportunityCategoryCatalog, type opportunityPayload } from './opportunityFields';
 
 export type OpportunityMailStatus = { configured: boolean; mailbox: string; enabled: boolean; automatic: boolean; trigger: 'EMAIL_RECEIVED'; lastSyncAt: string | null; lastNotificationAt: string | null; lastNotificationProcessedAt: string | null; pendingNotifications: number; lastReceivedAt: string | null; lastError: string | null; hasMore: boolean; imported: number; linked: number; review: number; schedule: string };
 type ReviewMessage = { id: string; subject: string; receivedAt: string; reason: string; parsedFields: Partial<Opportunity>; candidates?: Array<{ id: string; propertyName: string; status: string | null; estimateAmount: string | null; creationDate: string | null }> };
@@ -14,7 +15,7 @@ async function mailRequest<T>(path: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 const when = (value: string | null | undefined) => value ? new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
-export function OpportunityMailDialog({ initial, properties, statuses, onClose, onChange }: { initial: OpportunityMailStatus | null; properties: string[]; statuses: string[]; onClose: () => void; onChange: () => void }) {
+export function OpportunityMailDialog({ initial, properties, statuses, catalog, catalogError, onRetryCatalog, onAddSubcategory, onClose, onChange }: { initial: OpportunityMailStatus | null; properties: string[]; statuses: string[]; catalog: OpportunityCategoryCatalog | null; catalogError: string; onRetryCatalog: () => void; onAddSubcategory?: AddSubcategory; onClose: () => void; onChange: () => void }) {
   const [status, setStatus] = useState(initial), [reviews, setReviews] = useState<ReviewMessage[]>([]);
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [reviewing, setReviewing] = useState<ReviewMessage | null>(null);
@@ -56,7 +57,7 @@ export function OpportunityMailDialog({ initial, properties, statuses, onClose, 
     try { await mailRequest(`/mail/review/${row.id}/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ opportunityId: target }) }); await refresh(); onChange(); setMessage('Email linked. The existing opportunity is preserved.'); }
     catch (failure) { setError((failure as Error).message); } finally { setBusy(false); }
   }
-  if (reviewing) return <OpportunityEditor item={null} initialValues={reviewing.parsedFields} properties={properties} statuses={statuses} onClose={() => setReviewing(null)} onSave={saveReview} onEdit={() => undefined} />;
+  if (reviewing) return <OpportunityEditor item={null} initialValues={reviewing.parsedFields} properties={properties} statuses={statuses} catalog={catalog} catalogError={catalogError} onRetryCatalog={onRetryCatalog} onAddSubcategory={onAddSubcategory} onClose={() => setReviewing(null)} onSave={saveReview} onEdit={() => undefined} />;
   return <div className="modal-backdrop"><section className="property-modal opportunities-intake-dialog" role="dialog" aria-modal="true" aria-labelledby="opportunities-intake-title">
     <header className="opportunities-dialog-heading"><div><span>EMAIL INTAKE</span><h2 id="opportunities-intake-title">Microsoft 365</h2><p>Estimates received directly into Opportunities.</p></div><button type="button" disabled={busy} aria-label="Close email intake" onClick={onClose}><WorkspaceIcon name="close" /></button></header>
     <div className="opportunities-mail-account"><WorkspaceIcon name="mail" /><div><strong>{status?.mailbox || 'ximena.velosa@bluelifepools.com'}</strong><span>{loading ? 'Checking connection…' : status?.enabled ? status.automatic && status.trigger === 'EMAIL_RECEIVED' ? 'Connected · Live email intake active' : 'Connected · Live intake awaiting activation' : 'Email intake paused'}</span></div></div>

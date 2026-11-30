@@ -12,7 +12,14 @@ export const opportunityFields = [
   ['repairTime', 'Time to repair', 'text', 'Repair', 125], ['invoiceTime', 'Time to invoice', 'text', 'Invoice', 125],
 ] as const;
 export type OpportunityField = typeof opportunityFields[number][0];
-export type Opportunity = { id: string; propertyId: string | null; source: string; sourceMailbox: string | null; receivedAt: string | null; updatedAt: string; categories: string[]; inSkimmer: boolean | null } & Record<Exclude<OpportunityField, 'categories' | 'inSkimmer'>, string | null>;
+export type OpportunityCategory = { id: string; name: string };
+export type OpportunitySubcategory = { id: string; name: string; category: OpportunityCategory };
+export type OpportunityCategoryCatalog = (OpportunityCategory & { subcategories: Omit<OpportunitySubcategory, 'category'>[] })[];
+export type Opportunity = { id: string; propertyId: string | null; source: string; sourceMailbox: string | null; receivedAt: string | null; updatedAt: string; categories: string[]; subcategories?: OpportunitySubcategory[]; inSkimmer: boolean | null } & Record<Exclude<OpportunityField, 'categories' | 'inSkimmer'>, string | null>;
+
+export function opportunityCategoryNames(item: Pick<Opportunity, 'categories' | 'subcategories'>) {
+  return [...new Set([...item.categories, ...(item.subcategories ?? []).map(entry => entry.category.name)])];
+}
 export type OpportunityDraft = Record<OpportunityField, string>;
 export const defaultOpportunityColumns: OpportunityField[] = ['creationDate', 'estimateNumber', 'propertyName', 'name', 'estimateAmount', 'status', 'categories'];
 export const opportunityStatuses = ['Pending', 'Accepted', 'Converted', 'Declined', 'Repair Done', 'N/A'];
@@ -22,6 +29,6 @@ export const opportunityText = (value: string | null) => (value || '').replace(/
 export function opportunityDraft(item: Partial<Opportunity> | null): OpportunityDraft {
   return Object.fromEntries(opportunityFields.map(([field, , kind]) => [field, item ? kind === 'date' ? item[field]?.toString().slice(0, 10) || '' : field === 'categories' ? (item.categories || []).join(', ') : field === 'inSkimmer' ? item.inSkimmer == null ? '' : String(item.inSkimmer) : item[field] ?? (field === 'status' && item.status === undefined ? 'Pending' : '') : field === 'status' ? 'Pending' : ''])) as OpportunityDraft;
 }
-export function opportunityPayload(draft: OpportunityDraft) {
+export function opportunityPayload(draft: OpportunityDraft): Record<string, string | string[] | boolean | null> {
   return Object.fromEntries(opportunityFields.map(([field]) => [field, field === 'categories' ? draft.categories.split(',').map((value) => value.trim()).filter(Boolean) : field === 'inSkimmer' ? draft.inSkimmer === '' ? null : draft.inSkimmer === 'true' : draft[field].trim() || null]));
 }
