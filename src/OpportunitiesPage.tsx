@@ -5,6 +5,7 @@ import { WorkspaceIcon } from './WorkspaceIcon';
 import { WorkspaceActionsMenu } from './WorkspaceActionsMenu';
 import { OpportunityEditor } from './OpportunityEditor';
 import { OpportunityCategoryCatalog } from './OpportunityCategoryCatalog';
+import { OpportunityContractorCatalog } from './OpportunityContractorCatalog';
 import { OpportunityMailDialog, type OpportunityMailStatus } from './OpportunityMailDialog';
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
@@ -58,6 +59,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   const [integrationOpen, setIntegrationOpen] = useState(false), [integration, setIntegration] = useState<OpportunityMailStatus | null>(null);
   const [billing, setBilling] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [contractorCatalogOpen, setContractorCatalogOpen] = useState(false);
   const [catalog, setCatalog] = useState<CategoryCatalog | null>(null);
   const [catalogError, setCatalogError] = useState('');
   const [catalogVersion, setCatalogVersion] = useState(0);
@@ -154,6 +156,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
   const fields = columns.flatMap((key) => opportunityFields.filter(([field]) => field === key));
   const propertyOptions = [...new Set(properties.map(name => name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const searchProperties = uniquePropertyNames([...properties, ...data.facets.properties]);
+  const contractorOptions = data.facets.contractorOptions ?? data.facets.contractors;
   const statusOptions = [...new Set([...opportunityStatuses, ...data.facets.statuses])];
   function cell(item: Opportunity, field: OpportunityField, kind: string) {
     if (kind === 'status') {
@@ -182,6 +185,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
       <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div>
       {canEdit && <div className="opportunities-header-actions">
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setCatalogOpen(true)}><WorkspaceIcon name="layers" />Category catalog</button>
+        <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setContractorCatalogOpen(true)}><WorkspaceIcon name="users" />Contractor catalog</button>
         <button type="button" className="opportunities-button opportunities-button-primary" disabled={busy} onClick={() => showEditor('new')}><WorkspaceIcon name="plus" />New opportunity</button>
       </div>}
     </header>
@@ -206,7 +210,8 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canEditWork, c
         <label>Rows<select aria-label="Rows per page" value={limit} onChange={(event) => { setLimit(Number(event.target.value)); setPage(1); }}>{[25, 50, 100].map((size) => <option key={size}>{size}</option>)}</select></label><span>{data.total ? (data.page - 1) * data.limit + 1 : 0}–{Math.min(data.page * data.limit, data.total)} of {data.total.toLocaleString()}</span><button type="button" className="opportunities-icon-action" aria-label="Previous opportunities" disabled={loading || data.page <= 1} onClick={() => setPage(data.page - 1)}><WorkspaceIcon name="chevron-left" /></button><button type="button" className="opportunities-icon-action" aria-label="Next opportunities" disabled={loading || data.page * data.limit >= data.total} onClick={() => setPage(data.page + 1)}><WorkspaceIcon name="chevron-right" /></button></footer>
     </section>
     {canEdit && catalogOpen && <OpportunityCategoryCatalog catalog={catalog} loadError={catalogError} onRetry={retryCatalog} onAddCategory={addCategory} onAddSubcategory={addSubcategory} onClose={() => setCatalogOpen(false)} />}
-    {editing && <OpportunityEditor key={`${editing === 'new' ? 'new' : editing.id}-${viewOnly}`} item={editing === 'new' ? null : editing} viewOnly={viewOnly} properties={propertyOptions} statuses={data.facets.statuses} contractors={data.facets.contractorOptions ?? data.facets.contractors} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setEditing(null)} onSave={save} canEditInvoice={canEdit} onEdit={canEditWork ? () => setViewOnly(false) : undefined} />}
-    {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} contractors={data.facets.contractorOptions ?? data.facets.contractors} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
+    {canEdit && contractorCatalogOpen && <OpportunityContractorCatalog contractors={contractorOptions} loading={loading} onAdd={addContractor} onClose={() => setContractorCatalogOpen(false)} />}
+    {editing && <OpportunityEditor key={`${editing === 'new' ? 'new' : editing.id}-${viewOnly}`} item={editing === 'new' ? null : editing} viewOnly={viewOnly} properties={propertyOptions} statuses={data.facets.statuses} contractors={contractorOptions} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setEditing(null)} onSave={save} canEditInvoice={canEdit} onEdit={canEditWork ? () => setViewOnly(false) : undefined} />}
+    {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} contractors={contractorOptions} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
   </div>;
 }
