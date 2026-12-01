@@ -504,6 +504,7 @@ function WaterBodiesEditor({
                   >
                     <option value="SWIMMING_POOL">Swimming Pool</option>
                     <option value="SPA">Spa</option>
+                    <option value="COLD_PLUNGE">Cold Plunge</option>
                     <option value="KIDDIE_POOL">Kiddie Pool</option>
                     <option value="SPLASH_PAD">Splash Pad</option>
                     <option value="DECORATIVE_WATER_FEATURE">

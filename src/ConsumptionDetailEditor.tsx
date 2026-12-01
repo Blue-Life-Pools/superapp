@@ -16,7 +16,7 @@ type Props = {
   onSave: (path: string, data: unknown) => Promise<void>;
 };
 const titles: Record<ConsumptionEditMode, string> = { chemicals: 'Edit chemical consumption', calculation: 'Edit chemical spending calculation', waterBodies: 'Edit water bodies', technician: 'Edit technician' };
-const bodyTypes = ['POOL', 'SWIMMING_POOL', 'SPA', 'FOUNTAIN', 'KIDDIE_POOL', 'SPLASH_PAD', 'DECORATIVE_WATER_FEATURE', 'OTHER'];
+const bodyTypes = ['POOL', 'SWIMMING_POOL', 'SPA', 'COLD_PLUNGE', 'FOUNTAIN', 'KIDDIE_POOL', 'SPLASH_PAD', 'DECORATIVE_WATER_FEATURE', 'OTHER'];
 const sizes = ['SMALL', 'MEDIUM', 'LARGE', 'EXTRA_LARGE'];
 const titleCase = (value: string) => value.replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase());
 const money = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD' });

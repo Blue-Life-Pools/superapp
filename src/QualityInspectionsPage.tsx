@@ -210,7 +210,7 @@ function readingCardClass(key: string, value: string) {
 
 const readingUnits: Record<string, string> = { Chlorine: 'ppm', Alkalinity: 'ppm', Phosphates: 'ppb', Stabilizer: 'ppm', Salt: 'ppm', Calcium: 'ppm', Temperature: '°F' };
 const shortReadingLabels: Record<string, string> = { Stabilizer: 'Stabilizer (CYA)', Temperature: 'Temperature' };
-const waterBodyTypes: Record<string, string> = { SWIMMING_POOL: 'Pool', SPA: 'Spa', KIDDIE_POOL: 'Kiddie pool', SPLASH_PAD: 'Splash pad', DECORATIVE_WATER_FEATURE: 'Fountain', UNSPECIFIED: 'Type not recorded' };
+const waterBodyTypes: Record<string, string> = { SWIMMING_POOL: 'Pool', SPA: 'Spa', COLD_PLUNGE: 'Cold Plunge', KIDDIE_POOL: 'Kiddie pool', SPLASH_PAD: 'Splash pad', DECORATIVE_WATER_FEATURE: 'Fountain', UNSPECIFIED: 'Type not recorded' };
 function visitLabel(value: string) {
   const date = new Date(value);
   return `${date.toLocaleDateString('en-US', { timeZone: 'America/Bogota', month: 'short', day: 'numeric', year: 'numeric' })} · ${date.toLocaleTimeString('en-US', { timeZone: 'America/Bogota', hour: '2-digit', minute: '2-digit' })}`;
