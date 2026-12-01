@@ -2,12 +2,13 @@ import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 're
 import { currency, dateOnly, opportunityHasInvoice, opportunityText, type Opportunity } from './opportunityFields';
 import { AssignedTechnicianSelect } from './OpportunityEditor';
 import { WorkspaceIcon } from './WorkspaceIcon';
+import { WorkspaceActionsMenu } from './WorkspaceActionsMenu';
 import { SearchField } from './SearchField';
 
 type InvoiceCandidate = Pick<Opportunity, 'id' | 'propertyName' | 'name' | 'estimateNumber' | 'estimateAmount' | 'actualRepairDate' | 'invoiceDate' | 'invoiceAmount'>;
 type OpportunityRequest = <T>(path: string, init?: RequestInit) => Promise<T>;
 type InvoiceProps = { request: OpportunityRequest; canRecord: boolean; onRecorded?: () => void };
-type RecordedInvoiceProps = InvoiceProps & { canEditWork: boolean; properties: string[] };
+type RecordedInvoiceProps = InvoiceProps & { properties: string[] };
 type RecordedInvoice = Pick<Opportunity, 'id' | 'propertyName' | 'estimateNumber' | 'name' | 'status'
   | 'creationDate' | 'approvalDate' | 'actualRepairDate' | 'assignedTechnician' | 'estimateAmount'
   | 'invoiceNumber' | 'invoiceAmount' | 'invoiceDate'>;
@@ -26,7 +27,6 @@ const recordedColumns = [
   ['invoiceAmount', 'Invoice amount', 'money', 40],
   ['invoiceDate', 'Invoice date', 'date', 0],
 ] as const;
-const billingFields = ['invoiceNumber', 'invoiceAmount', 'invoiceDate'];
 type RecordedField = Exclude<keyof RecordedInvoice, 'id'>;
 type InvoiceDraft = Record<RecordedField, string>;
 
@@ -47,7 +47,7 @@ export function OpportunityInvoices(props: RecordedInvoiceProps) {
   </>;
 }
 
-function RecordedInvoices({ request, canRecord, canEditWork, properties, onRecorded }: RecordedInvoiceProps) {
+function RecordedInvoices({ request, canRecord, properties, onRecorded }: RecordedInvoiceProps) {
   const [data, setData] = useState<RecordedInvoicesResult>({ items: [], total: 0, page: 1, limit: 25 });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -84,7 +84,7 @@ function RecordedInvoices({ request, canRecord, canEditWork, properties, onRecor
     const row = rowRef.current;
     setEdit(null);
     setSaveError('');
-    window.requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>('button[data-start-invoice-edit]')?.focus({ preventScroll: true }));
+    window.requestAnimationFrame(() => row?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus({ preventScroll: true }));
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -144,24 +144,19 @@ function RecordedInvoices({ request, canRecord, canEditWork, properties, onRecor
       event.preventDefault();
       closeEdit();
     }}>
-    {canEditWork && <datalist id={propertyListId}>{properties.map(name => <option key={name} value={name} />)}</datalist>}
+    {canRecord && <datalist id={propertyListId}>{properties.map(name => <option key={name} value={name} />)}</datalist>}
     <div className="opportunities-table-wrap" role="region" aria-label="Recorded invoices" tabIndex={0} aria-busy={loading}>
       <table className="opportunities-table opportunity-invoice-table opportunity-recorded-invoice-table">
         <thead><tr>
-          {canRecord && <th scope="col" className="recorded-invoice-actions">Actions</th>}
           {recordedColumns.map(([field, label]) => <th key={field} scope="col">{label}</th>)}
+          {canRecord && <th scope="col" className="recorded-invoice-actions" aria-label="Actions" />}
         </tr></thead>
         <tbody>
           {data.items.map(item => {
             const values = editingId === item.id ? edit?.values : undefined;
             return <tr key={item.id} ref={values ? rowRef : undefined} className={values ? 'recorded-invoice-editing' : undefined}>
-              {canRecord && <td className="recorded-invoice-actions">{values ? <>
-                <button key="save" type="submit" className="opportunities-button opportunities-button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
-                <button type="button" className="opportunities-text-action" disabled={saving} onClick={closeEdit}>Cancel</button>
-              </> : <button key="edit" type="button" className="opportunities-text-action" data-start-invoice-edit disabled={loading || Boolean(edit)}
-                aria-label={`Edit ${item.invoiceNumber || item.estimateNumber || item.propertyName}`} onClick={() => startEdit(item)}><WorkspaceIcon name="edit" />Edit</button>}</td>}
               {recordedColumns.map(([field, label, kind, maxLength]) => {
-                const editable = values && kind !== 'status' && (canEditWork || billingFields.includes(field));
+                const editable = values && kind !== 'status';
                 const value = item[field];
                 const onChange = (next: string) => setEdit(current => current && { ...current, values: { ...current.values, [field]: next } });
                 return <td key={field} className={kind === 'description' ? 'opportunity-invoice-work' : undefined}>
@@ -175,6 +170,11 @@ function RecordedInvoices({ request, canRecord, canEditWork, properties, onRecor
                     : kind === 'description' ? opportunityText(value) || '—' : field === 'propertyName' ? <strong>{value}</strong> : value || '—'}
                 </td>;
               })}
+              {canRecord && <td className="recorded-invoice-actions">{values ? <>
+                <button key="save" type="submit" className="opportunities-button opportunities-button-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+                <button type="button" className="opportunities-text-action" disabled={saving} onClick={closeEdit}>Cancel</button>
+              </> : <WorkspaceActionsMenu label={`Actions for invoice ${item.invoiceNumber || item.estimateNumber || item.propertyName}`}
+                disabled={loading || Boolean(edit)} actions={[{ label: 'Edit', icon: 'edit', onSelect: () => startEdit(item) }]} />}</td>}
             </tr>;
           })}
           {!data.items.length && <tr><td colSpan={recordedColumns.length + Number(canRecord)} className="opportunities-empty">

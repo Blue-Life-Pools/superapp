@@ -36,8 +36,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : 'Could not complete this action.');
   return data as T;
 }
-export function InvoicingPage({ sidebar, canRecord, canEditWork = false, properties = [], onBack, onRecorded }: {
-  sidebar: ReactNode; canRecord: boolean; canEditWork?: boolean; properties?: string[]; onBack?: () => void; onRecorded?: () => void;
+export function InvoicingPage({ sidebar, canRecord, properties, onBack, onRecorded }: {
+  sidebar: ReactNode; canRecord: boolean; properties: string[]; onBack?: () => void; onRecorded?: () => void;
 }) {
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header">
@@ -46,7 +46,7 @@ export function InvoicingPage({ sidebar, canRecord, canEditWork = false, propert
         <WorkspaceIcon name="chevron-left" />Back to opportunities
       </button>}
     </header>
-    <OpportunityInvoices request={request} canRecord={canRecord} canEditWork={canEditWork} properties={properties} onRecorded={onRecorded} />
+    <OpportunityInvoices request={request} canRecord={canRecord} properties={properties} onRecorded={onRecorded} />
   </div>;
 }
 
@@ -178,7 +178,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
     if (field === 'propertyName' || field === 'name') return <button type="button" className={`opportunity-text-button${field === 'propertyName' ? ' opportunity-property-name' : ''}`} onClick={() => showEditor(item, true)} title={opportunityText(item[field])}>{opportunityText(item[field]) || '—'}</button>;
     return item[field] || '—';
   }
-  if (billing) return <InvoicingPage sidebar={sidebar} canRecord={canEdit} canEditWork={canEdit} properties={properties}
+  if (billing) return <InvoicingPage sidebar={sidebar} canRecord={canEdit} properties={properties}
     onBack={() => setBilling(false)} onRecorded={() => setVersion(value => value + 1)} />;
 
   return <div className="page app-page opportunities-page">{sidebar}

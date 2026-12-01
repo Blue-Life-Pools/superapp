@@ -62,8 +62,9 @@
 .opportunity-recorded-invoice-table .recorded-invoice-actions {
   position: sticky;
   z-index: 1;
-  inset-inline-start: 0;
-  border-inline-end: 1px solid #dce3ef;
+  inset-inline-end: 0;
+  border-inline-start: 1px solid #dce3ef;
+  width: 1%;
   white-space: nowrap;
 }
 .opportunity-recorded-invoice-table td.recorded-invoice-actions { background: #fff; }
@@ -78,7 +79,7 @@
   width: 100%;
   min-width: 100px;
   min-height: 34px;
-  scroll-margin-inline-start: 130px;
+  scroll-margin-inline-end: 130px;
   border: 1px solid #c5d7ef;
   border-radius: 4px;
   padding: 5px 7px;

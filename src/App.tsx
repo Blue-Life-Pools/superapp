@@ -2713,7 +2713,8 @@ function App() {
     properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)}
     canEdit={['REPORTS', 'COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}
     canDelete={['REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')} />;
-  if (activeArea === 'invoicing' && appSession?.user.role === 'CHEMICALS') return <InvoicingPage sidebar={renderAppSidebar()} canRecord />;
+  if (activeArea === 'invoicing' && appSession?.user.role === 'CHEMICALS') return <InvoicingPage sidebar={renderAppSidebar()} canRecord
+    properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)} />;
   if (activeArea === 'home') return <PropertyHistoryPage sidebar={renderAppSidebar()} properties={properties} canEdit={appSession?.user.role === 'COMMERCIAL' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN'} onOpenHealth={appSession?.user.role === 'HEALTH' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN' ? () => navigateToArea('health', { healthUnassignedOnly: true }) : undefined} onOpenReports={appSession?.user.role === 'QUALITY' ? undefined : () => navigateToArea('reports', { reportsUnassignedOnly: true })} onNewProperty={() => openCreateForm('home')} onPropertyUpdated={(updatedProperty) => setProperties((current) => current.map((property) => property.id === updatedProperty.id ? { ...property, ...updatedProperty } : property))} />;
   if (
     selectedProperty
