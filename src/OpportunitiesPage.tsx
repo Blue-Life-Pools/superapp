@@ -6,6 +6,7 @@ import { WorkspaceActionsMenu } from './WorkspaceActionsMenu';
 import { OpportunityEditor } from './OpportunityEditor';
 import { OpportunityCategoryCatalog } from './OpportunityCategoryCatalog';
 import { OpportunityContractorCatalog } from './OpportunityContractorCatalog';
+import { OpportunityEstimateAlerts } from './OpportunityEstimateAlerts';
 import { OpportunityMailDialog, type OpportunityMailStatus } from './OpportunityMailDialog';
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
@@ -183,11 +184,14 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header opportunities-main-header">
       <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div>
-      {canEdit && <div className="opportunities-header-actions">
+      <div className="opportunities-header-actions">
+        <OpportunityEstimateAlerts request={request} onOpenOpportunity={id => void openMapOpportunity(id)} />
+        {canEdit && <>
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setCatalogOpen(true)}><WorkspaceIcon name="layers" />Category catalog</button>
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setContractorCatalogOpen(true)}><WorkspaceIcon name="users" />Contractor catalog</button>
         <button type="button" className="opportunities-button opportunities-button-primary" disabled={busy} onClick={() => showEditor('new')}><WorkspaceIcon name="plus" />New opportunity</button>
-      </div>}
+        </>}
+      </div>
     </header>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}<button type="button" onClick={() => setVersion((value) => value + 1)}>Retry</button></p>}{message && <p className="opportunities-message" role="status">{message}<button type="button" aria-label="Dismiss message" onClick={() => setMessage('')}><WorkspaceIcon name="close" /></button></p>}
     <section className="opportunities-kpis" aria-label="Opportunity quick views">{([['', 'All opportunities', data.stats.all, 'layers', 'all'], ['Pending', 'Pending', data.stats.pending, 'clock', 'pending'], ['Accepted', 'Accepted', data.stats.accepted, 'check-circle', 'accepted'], ['Converted', 'Converted', data.stats.converted, 'contract', 'converted']] as const).map(([value, label, count, icon, tone]) => <button type="button" key={value} className={`opportunity-kpi opportunity-kpi-${tone}`} aria-pressed={filters.status === value} onClick={() => changeFilter('status', value)}><span className="opportunity-kpi-icon"><WorkspaceIcon name={icon} /></span><span><span>{label}</span><strong>{count.toLocaleString()}</strong></span></button>)}</section>
