@@ -58,6 +58,11 @@
 .opportunities-mail-reviews select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; border: 1px solid #d4ddeb; border-radius: 6px; padding: 7px; background: #fff; color: #263a58; font: inherit; }.opportunities-mail-reviews > div > button { flex-shrink: 0; white-space: nowrap; }
 .opportunity-status.opportunity-status-readonly { display: inline-block; width: auto; cursor: default; }
 .opportunities-table.opportunity-invoice-table { min-width: 720px; table-layout: auto; }
+.opportunities-table.opportunity-recorded-invoice-table { min-width: 1320px; }
+.opportunities-invoice-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e4e9f2; }
+.opportunities-invoice-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; background: #fff; color: #52627b; font: inherit; font-size: 13px; cursor: pointer; }
+.opportunities-invoice-tabs button[aria-pressed='true'] { border-color: #0866ff; color: #0866ff; font-weight: 600; }
+.opportunities-invoice-search { width: min(360px, 100%); }
 .opportunity-invoice-work { max-width: 360px; white-space: pre-line; }
 .opportunity-invoice-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding-block: 5px; }
 .opportunity-invoice-form label { display: grid; gap: 4px; font-size: 12px; }

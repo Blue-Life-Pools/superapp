@@ -10,7 +10,7 @@ import { OpportunityEstimateAlerts } from './OpportunityEstimateAlerts';
 import { OpportunityMailDialog, type OpportunityMailStatus } from './OpportunityMailDialog';
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
-import { opportunityDurationLabel, currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
+import { opportunityDurationLabel, currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityHasInvoice, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
 import './OpportunitiesPage.css';
 
 type Filters = { search: string; status: string; property: string; category: string; contractor: string; technician: string; from: string; to: string; sort: string; direction: string };
@@ -41,7 +41,7 @@ export function InvoicingPage({ sidebar, canRecord, onBack, onRecorded }: {
 }) {
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header">
-      <div><span className="area-eyebrow">OPPORTUNITIES</span><h1>Invoicing</h1><p>Completed repairs waiting for an invoice number.</p></div>
+      <div><span className="area-eyebrow">OPPORTUNITIES</span><h1>Invoicing</h1><p>Pending repairs ready to invoice and recorded invoices.</p></div>
       {onBack && <button type="button" className="opportunities-button opportunities-button-secondary" onClick={onBack}>
         <WorkspaceIcon name="chevron-left" />Back to opportunities
       </button>}
@@ -162,7 +162,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
   function cell(item: Opportunity, field: OpportunityField, kind: string) {
     if (kind === 'status') {
       const statusClass = `opportunity-status opportunity-status-${(item.status || '').toLowerCase().replaceAll(' ', '-')}`;
-      return canEdit
+      return canEdit && !opportunityHasInvoice(item)
         ? <select aria-label={`Status for estimate ${item.estimateNumber || item.id}`} disabled={busy || loading} className={statusClass} value={item.status || ''} onChange={(event) => void changeStatus(item, event.target.value)}><option value="">Not recorded</option>{statusOptions.map((status) => <option key={status}>{status}</option>)}</select>
         : <span className={statusClass + ' opportunity-status-readonly'}>{item.status || 'Not recorded'}</span>;
     }

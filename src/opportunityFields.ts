@@ -17,6 +17,10 @@ export type OpportunitySubcategory = { id: string; name: string; category: Oppor
 export type OpportunityCategoryCatalog = (OpportunityCategory & { subcategories: Omit<OpportunitySubcategory, 'category'>[] })[];
 export type Opportunity = { id: string; propertyId: string | null; source: string; sourceMailbox: string | null; receivedAt: string | null; updatedAt: string; categories: string[]; subcategories?: OpportunitySubcategory[]; inSkimmer: boolean | null } & Record<Exclude<OpportunityField, 'categories' | 'inSkimmer'>, string | null>;
 
+export function opportunityHasInvoice(item: Pick<Opportunity, 'invoiceNumber' | 'invoiceAmount' | 'invoiceDate'>) {
+  return Boolean(item.invoiceNumber?.trim() || item.invoiceDate || (item.invoiceAmount != null && item.invoiceAmount !== ''));
+}
+
 export function opportunityCategoryNames(item: Pick<Opportunity, 'categories' | 'subcategories'>) {
   return [...new Set([...item.categories, ...(item.subcategories ?? []).map(entry => entry.category.name)])];
 }
