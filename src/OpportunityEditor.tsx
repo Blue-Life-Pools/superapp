@@ -9,7 +9,7 @@ import { opportunityDurationLabel, currency, dateOnly, opportunityDraft, opportu
 const opportunityEditorFields = opportunityFields.filter(([field]) => field !== 'linkedPropertyName');
 const requesterDepartments = ['Operations', 'Commercial', 'Health Department'];
 
-function AssignedTechnicianSelect({ label, value, onChange }: { label: string; value: string; onChange: (name: string) => void }) {
+export function AssignedTechnicianSelect({ label, value, onChange, disabled = false }: { label: string; value: string; onChange: (name: string) => void; disabled?: boolean }) {
   const [names, setNames] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -24,7 +24,7 @@ function AssignedTechnicianSelect({ label, value, onChange }: { label: string; v
   const previousAssignment = value && !names?.includes(value);
 
   return <>
-    <select aria-label={label} value={value} disabled={names === null} onChange={event => onChange(event.target.value)}>
+    <select aria-label={label} value={value} disabled={disabled || names === null} onChange={event => onChange(event.target.value)}>
       <option value="">{failed ? 'Technicians unavailable' : names === null ? 'Loading technicians…' : 'Unassigned'}</option>
       {previousAssignment && <option value={value} disabled>{value}{names !== null ? ' (previous assignment)' : ''}</option>}
       {names?.map(name => <option key={name} value={name}>{name}</option>)}
