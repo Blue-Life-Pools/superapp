@@ -11,13 +11,14 @@ type RecordedInvoiceProps = InvoiceProps & { properties: string[] };
 type RecordedInvoice = Pick<Opportunity, 'id' | 'propertyName' | 'estimateNumber' | 'name' | 'status'
   | 'creationDate' | 'approvalDate' | 'actualRepairDate' | 'assignedTechnician' | 'estimateAmount'
   | 'invoiceNumber' | 'invoiceAmount' | 'invoiceDate'>;
+type InvoiceRow = RecordedInvoice & Partial<Pick<Opportunity, 'purchaseOrder'>>;
 type RecordedInvoicesResult = { items: RecordedInvoice[]; total: number; page: number; limit: number };
 const invoiceDetails = [
   ['invoiceNumber', 'Invoice number', 'text', 100],
   ['invoiceAmount', 'Invoice amount', 'money', 40],
   ['invoiceDate', 'Invoice date', 'date', 0],
 ] as const;
-const invoiceColumns = [
+const opportunityColumns = [
   ['propertyName', 'Client', 'text', 500],
   ['estimateNumber', 'Estimate number', 'text', 100],
   ['name', 'Opportunity name', 'description', 30000],
@@ -27,13 +28,15 @@ const invoiceColumns = [
   ['actualRepairDate', 'Repair date', 'date', 0],
   ['assignedTechnician', 'Assigned technician', 'technician', 300],
   ['estimateAmount', 'Estimate amount', 'money', 40],
-  ...invoiceDetails,
 ] as const;
+const invoiceColumns = [...opportunityColumns, ...invoiceDetails] as const;
+const readyInvoiceColumns = [...opportunityColumns, ['purchaseOrder', 'PO', 'text', 120], ...invoiceDetails] as const;
+type InvoiceColumn = typeof readyInvoiceColumns[number];
 type RecordedField = Exclude<keyof RecordedInvoice, 'id'>;
 type InvoiceDraft = Record<RecordedField, string>;
 
-function invoiceCellValue(item: RecordedInvoice, field: RecordedField, kind: typeof invoiceColumns[number][2]) {
-  const value = item[field];
+function invoiceCellValue(item: InvoiceRow, field: InvoiceColumn[0], kind: InvoiceColumn[2]) {
+  const value = item[field] ?? null;
   if (kind === 'status') {
     const statusClass = (value ?? '').toLowerCase().replaceAll(' ', '-');
     return <span className={`opportunity-status opportunity-status-readonly opportunity-status-${statusClass}`}>{value || '—'}</span>;
@@ -51,9 +54,9 @@ function invoiceDraft(item: RecordedInvoice): InvoiceDraft {
   ])) as InvoiceDraft;
 }
 
-async function exportInvoices(items: RecordedInvoice[], sheetName: string, fileName: string) {
+async function exportInvoices(items: InvoiceRow[], sheetName: string, fileName: string, columns: readonly InvoiceColumn[] = invoiceColumns) {
   const { downloadInvoiceWorkbook } = await import('./invoiceWorkbook');
-  const rows = items.map(item => invoiceColumns.map(([field, , kind]) => {
+  const rows = items.map(item => columns.map(([field, , kind]) => {
     const value = item[field];
     if (value == null || value === '') return null;
     if (kind === 'money') return Number(value);
@@ -61,7 +64,7 @@ async function exportInvoices(items: RecordedInvoice[], sheetName: string, fileN
     if (kind === 'description') return opportunityText(value);
     return value;
   }));
-  downloadInvoiceWorkbook(sheetName, fileName, invoiceColumns.map(([, label]) => label), rows);
+  downloadInvoiceWorkbook(sheetName, fileName, columns.map(([, label]) => label), rows);
 }
 
 export function OpportunityInvoices(props: RecordedInvoiceProps) {
@@ -171,7 +174,7 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
   return <section className="opportunities-table-section" aria-labelledby="recorded-invoices-title">
     <div className="opportunities-table-heading">
       <div><h2 id="recorded-invoices-title">Recorded invoices</h2>{!loading && !error && <span>{data.total.toLocaleString()} recorded</span>}</div>
-      <div className="opportunities-table-tools opportunities-invoice-toolbar">
+      <div className="opportunities-table-tools opportunities-invoice-toolbar opportunities-invoice-toolbar-recorded">
         <div className="opportunities-invoice-search"><SearchField aria-label="Search recorded invoices" placeholder="Search property, estimate or invoice…" value={search}
           disabled={Boolean(edit)} onChange={event => { setSearch(event.target.value); setPage(1); }} /></div>
         <button type="button" className="opportunities-button opportunities-button-secondary" disabled={loading || exporting || Boolean(edit)}
@@ -235,7 +238,7 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
 }
 
 function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
-  const [items, setItems] = useState<RecordedInvoice[]>([]);
+  const [items, setItems] = useState<InvoiceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState('');
   const [error, setError] = useState('');
@@ -249,7 +252,7 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
     const controller = new AbortController();
     setLoading(true);
     setError('');
-    void request<RecordedInvoice[]>('/pending-invoices', { signal: controller.signal })
+    void request<InvoiceRow[]>('/pending-invoices', { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setItems(data); })
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -288,7 +291,7 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
   async function download() {
     setExporting(true);
     setExportError('');
-    try { await exportInvoices(items, 'Ready to invoice', 'ready-to-invoice'); }
+    try { await exportInvoices(items, 'Ready to invoice', 'ready-to-invoice', readyInvoiceColumns); }
     catch (failure) { setExportError(`Could not download pending invoices. ${(failure as Error).message}`); }
     finally { setExporting(false); }
   }
@@ -309,7 +312,7 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
     <div className="opportunities-table-wrap" role="region" aria-label="Pending invoices" tabIndex={0} aria-busy={loading}>
       <table className="opportunities-table opportunity-invoice-table opportunity-ready-invoice-table">
         <thead><tr>
-          {invoiceColumns.map(([field, label]) => <th key={field} scope="col">{label}</th>)}
+          {readyInvoiceColumns.map(([field, label]) => <th key={field} scope="col" className={field === 'purchaseOrder' ? 'ready-invoice-po' : undefined}>{label}</th>)}
           {canRecord && <th scope="col" aria-label="Actions" />}
         </tr></thead>
         <tbody>
@@ -318,7 +321,7 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
             const saving = savingId === item.id;
             const rowLabel = item.estimateNumber ? `estimate ${item.estimateNumber}` : item.propertyName;
             return <tr key={item.id}>
-              {invoiceColumns.map(([field, label, kind, maxLength]) => {
+              {readyInvoiceColumns.map(([field, label, kind, maxLength]) => {
                 const editable = canRecord && invoiceDetails.some(([invoiceField]) => invoiceField === field);
                 return <td key={field} className={kind === 'description' ? 'opportunity-invoice-work' : undefined}>
                   {editable ? <input form={formId} name={field} aria-label={`${label} for ${rowLabel}`}
@@ -336,7 +339,7 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
               </td>}
             </tr>;
           })}
-          {!items.length && <tr><td colSpan={invoiceColumns.length + Number(canRecord)} className="opportunities-empty">
+          {!items.length && <tr><td colSpan={readyInvoiceColumns.length + Number(canRecord)} className="opportunities-empty">
             {loading ? 'Loading pending invoices…' : error ? 'Pending invoices are unavailable.' : 'No work is ready to invoice.'}
           </td></tr>}
         </tbody>

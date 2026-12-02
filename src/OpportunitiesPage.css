@@ -94,11 +94,37 @@
 .opportunities-invoice-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e4e9f2; }
 .opportunities-invoice-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; background: #fff; color: #52627b; font: inherit; font-size: 13px; cursor: pointer; }
 .opportunities-invoice-tabs button[aria-pressed='true'] { border-color: #0866ff; color: #0866ff; font-weight: 600; }
-.opportunities-invoice-search { width: min(360px, 100%); }
-.opportunities-invoice-toolbar { max-width: 100%; flex-wrap: wrap; }
+.opportunities-invoice-toolbar {
+  --invoice-control-height: 42px;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline-start: auto;
+  flex-wrap: nowrap;
+}
+.opportunities-invoice-toolbar-recorded { width: min(540px, 100%); }
+.opportunities-invoice-search { flex: 1 1 220px; min-width: 0; }
+.opportunities-page .opportunities-invoice-search .workspace-search > input.workspace-search-input {
+  height: var(--invoice-control-height);
+  min-height: var(--invoice-control-height);
+  padding-block: 8px;
+}
+.opportunities-invoice-toolbar > :is(.opportunities-button, .opportunities-icon-action) {
+  box-sizing: border-box;
+  height: var(--invoice-control-height);
+  min-height: var(--invoice-control-height);
+  flex-shrink: 0;
+}
+.opportunities-invoice-toolbar > .opportunities-button { min-width: 152px; white-space: nowrap; }
+.opportunities-invoice-toolbar > .opportunities-icon-action { width: var(--invoice-control-height); }
+@media (max-width: 600px) {
+  .opportunities-invoice-toolbar { flex-wrap: wrap; margin-inline-start: 0; }
+  .opportunities-invoice-search { flex-basis: 100%; }
+}
 .opportunity-invoice-work { max-width: 360px; white-space: pre-line; }
 .opportunity-ready-invoice-table input { box-sizing: border-box; width: 100%; min-width: 112px; min-height: 38px; padding: 7px 9px; border: 1px solid #dce3ef; border-radius: 7px; background: #fff; color: #253754; font: inherit; }
 .opportunity-ready-invoice-table input[type="date"] { min-width: 128px; }
+.ready-invoice-po { min-width: 90px; }
 .ready-invoice-actions { width: 1%; white-space: nowrap; }
 .opportunity-property-picker { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .opportunity-property-picker-control { position: relative; }
