@@ -168,6 +168,7 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
     }
     if (field === 'approvalTime') return opportunityDurationLabel(item.creationDate, item.approvalDate);
     if (field === 'repairTime') return opportunityDurationLabel(item.approvalDate, item.actualRepairDate);
+    if (field === 'invoiceTime') return opportunityDurationLabel(item.actualRepairDate, item.invoiceDate);
     if (kind === 'money') return <span className="opportunity-money">{currency(item[field] as string | null)}</span>;
     if (kind === 'date') return dateOnly(item[field] as string | null);
     if (field === 'categories') {
