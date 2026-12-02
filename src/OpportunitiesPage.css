@@ -130,6 +130,8 @@
 .opportunity-technician-select { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .opportunity-technician-select .opportunity-category-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .opportunity-technician-select .opportunity-category-list button { flex-shrink: 0; }
+@media (min-width: 601px) { .opportunity-approval-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .opportunity-approval-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .opportunity-subcategory-search { min-width: 0; }
 .opportunity-duration-value { padding-block: 10px; }
 .opportunities-page .opportunity-subcategory-search .workspace-search > input.workspace-search-input { min-height: 40px; padding-block: 8px; font-size: 13px; }

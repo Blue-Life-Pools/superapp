@@ -9,6 +9,7 @@ export const opportunityFields = [
   ['assignedTechnician', 'Assigned technician', 'text', 'Repair', 170], ['actualRepairDate', 'Actual repair date', 'date', 'Repair', 135],
   ['invoiceNumber', 'Invoice number', 'text', 'Invoice', 120], ['invoiceAmount', 'Invoice amount', 'money', 'Invoice', 130],
   ['invoiceDate', 'Invoice date', 'date', 'Invoice', 125], ['approvalTime', 'Time to approve', 'text', 'Approval', 125],
+  ['purchaseOrder', 'PO', 'text', 'Approval', 150],
   ['repairTime', 'Time to repair', 'text', 'Repair', 125], ['invoiceTime', 'Time to invoice', 'text', 'Invoice', 125],
 ] as const;
 export type OpportunityField = typeof opportunityFields[number][0];
