@@ -30,6 +30,7 @@ import './ChemicalsWorkspace.css';
 
 type AppArea = 'home' | 'commercial' | 'opportunities' | 'invoicing' | 'chemicals' | 'health' | 'reports' | 'gasoline' | 'complaints' | 'quality';
 type PropertyTab = 'overview' | 'commercial' | 'estimates' | 'contracts' | 'quality';
+const invoicingRoles = new Set(['CHEMICALS', 'COMMERCIAL', 'REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN']);
 
 function initialAppArea(): AppArea {
   const query = new URLSearchParams(window.location.search);
@@ -675,6 +676,7 @@ async function uploadWaterBodyPhotoFiles(
 function App() {
   const [sharedChemicalAccess] = useState(hasSharedChemicalAccess);
   const [appSession, setAppSession] = useState<AppSession | null>(null);
+  const canAccessInvoicing = invoicingRoles.has(appSession?.user.role ?? '');
   const [authLoading, setAuthLoading] = useState(!sharedChemicalAccess);
   const [activeArea, setActiveArea] = useState<AppArea>(initialAppArea);
   const [healthUnassignedOnly, setHealthUnassignedOnly] = useState(false);
@@ -2456,16 +2458,17 @@ function App() {
   function navigateToArea(area: AppArea, options?: { healthUnassignedOnly?: boolean; reportsUnassignedOnly?: boolean }) {
     const isNathalia = appSession?.user.name?.toLowerCase().includes('nathalia') || appSession?.user.email?.toLowerCase().includes('nathalia');
     const role = appSession?.user.role;
-    if (isNathalia && !['home', 'reports', 'gasoline', 'quality'].includes(area) &&
-      !(role === 'REPORTS' && area === 'opportunities') && !(role === 'CHEMICALS' && area === 'invoicing')) area = 'home';
-    if (!sharedChemicalAccess && area !== 'home' && !(area === 'gasoline' && appSession)) {
+    if (area === 'invoicing' && !canAccessInvoicing) area = 'home';
+    if (isNathalia && !['home', 'reports', 'gasoline', 'quality', 'invoicing'].includes(area) &&
+      !(role === 'REPORTS' && area === 'opportunities')) area = 'home';
+    if (!sharedChemicalAccess && area !== 'home' && area !== 'invoicing' && !(area === 'gasoline' && appSession)) {
       const assignedArea = role?.toLowerCase();
       const sharedAreas: AppArea[] = role === 'QUALITY'
         ? ['home', 'quality']
         : role === 'REPORTS'
           ? ['home', 'opportunities', 'reports', 'complaints', 'quality']
           : role === 'CHEMICALS'
-            ? ['home', 'commercial', 'chemicals', 'invoicing']
+            ? ['home', 'commercial', 'chemicals']
           : isNathalia
             ? ['home', 'quality']
             : ['home', 'complaints', 'quality'];
@@ -2495,17 +2498,16 @@ function App() {
     const role = appSession?.user.role;
     const assignedArea = role?.toLowerCase();
     const isNathalia = appSession?.user.name?.toLowerCase().includes('nathalia') || appSession?.user.email?.toLowerCase().includes('nathalia');
-    const areas = ['SUPER_ADMIN', 'OPERATIONS_DIRECTOR'].includes(role || '')
-      ? allAreas.filter((area) => area.id !== 'invoicing')
-      : role === 'QUALITY'
-        ? allAreas.filter((area) => area.id === 'home' || area.id === 'gasoline' || area.id === 'quality')
-      : role === 'REPORTS'
-        ? allAreas.filter((area) => area.id === 'home' || area.id === 'opportunities' || area.id === 'reports' || area.id === 'gasoline' || area.id === 'quality' || (!isNathalia && area.id === 'complaints'))
-      : role === 'CHEMICALS'
-        ? allAreas.filter((area) => area.id === 'home' || area.id === 'commercial' || area.id === 'chemicals' || area.id === 'gasoline' || area.id === 'invoicing')
-      : allAreas.filter((area) => area.id === 'gasoline' || (isNathalia
-        ? area.id === 'home' || area.id === 'reports' || area.id === 'quality'
-        : area.id === 'home' || area.id === 'complaints' || area.id === 'quality' || area.id === assignedArea || role === 'COMMERCIAL' && area.id === 'opportunities'));
+    const areas = allAreas.filter(({ id }) => {
+      if (id === 'invoicing') return canAccessInvoicing;
+      if (role === 'SUPER_ADMIN' || role === 'OPERATIONS_DIRECTOR') return true;
+      if (id === 'home' || id === 'gasoline') return true;
+      if (role === 'QUALITY') return id === 'quality';
+      if (role === 'REPORTS') return id === 'opportunities' || id === 'reports' || id === 'quality' || (!isNathalia && id === 'complaints');
+      if (role === 'CHEMICALS') return id === 'commercial' || id === 'chemicals';
+      if (isNathalia) return id === 'reports' || id === 'quality';
+      return id === 'complaints' || id === 'quality' || id === assignedArea || (role === 'COMMERCIAL' && id === 'opportunities');
+    });
 
     return (<>
       <aside className={`app-sidebar workspace-sidebar${sidebarCollapsed ? ' app-sidebar-collapsed' : ''}`} data-area-count={areas.length} aria-label="BlueLife areas">
@@ -2713,7 +2715,7 @@ function App() {
     properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)}
     canEdit={['REPORTS', 'COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}
     canDelete={['REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')} />;
-  if (activeArea === 'invoicing' && appSession?.user.role === 'CHEMICALS') return <InvoicingPage sidebar={renderAppSidebar()} canRecord
+  if (activeArea === 'invoicing' && canAccessInvoicing) return <InvoicingPage sidebar={renderAppSidebar()} canRecord
     properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)} />;
   if (activeArea === 'home') return <PropertyHistoryPage sidebar={renderAppSidebar()} properties={properties} canEdit={appSession?.user.role === 'COMMERCIAL' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN'} onOpenHealth={appSession?.user.role === 'HEALTH' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN' ? () => navigateToArea('health', { healthUnassignedOnly: true }) : undefined} onOpenReports={appSession?.user.role === 'QUALITY' ? undefined : () => navigateToArea('reports', { reportsUnassignedOnly: true })} onNewProperty={() => openCreateForm('home')} onPropertyUpdated={(updatedProperty) => setProperties((current) => current.map((property) => property.id === updatedProperty.id ? { ...property, ...updatedProperty } : property))} />;
   if (

@@ -4129,6 +4129,7 @@ body.sidebar-collapsed .app-page { padding-left: 32px; }
   .app-sidebar nav button[data-area="commercial"] { order: 6; }
   .app-sidebar nav button[data-area="chemicals"] { order: 7; }
   .app-sidebar nav button[data-area="opportunities"] { order: 8; }
+  .app-sidebar nav button[data-area="invoicing"] { order: 9; }
   .app-sidebar nav button > span { width: 27px; height: 27px; }
   .area-page-header { margin-bottom: 20px; }
   .area-page-header h1 { font-size: 27px; }
