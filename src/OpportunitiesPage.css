@@ -95,6 +95,7 @@
 .opportunities-invoice-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; background: #fff; color: #52627b; font: inherit; font-size: 13px; cursor: pointer; }
 .opportunities-invoice-tabs button[aria-pressed='true'] { border-color: #0866ff; color: #0866ff; font-weight: 600; }
 .opportunities-invoice-search { width: min(360px, 100%); }
+.opportunities-invoice-toolbar { max-width: 100%; flex-wrap: wrap; }
 .opportunity-invoice-work { max-width: 360px; white-space: pre-line; }
 .opportunity-ready-invoice-table input { box-sizing: border-box; width: 100%; min-width: 112px; min-height: 38px; padding: 7px 9px; border: 1px solid #dce3ef; border-radius: 7px; background: #fff; color: #253754; font: inherit; }
 .opportunity-ready-invoice-table input[type="date"] { min-width: 128px; }

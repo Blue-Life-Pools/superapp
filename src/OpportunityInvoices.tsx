@@ -51,6 +51,19 @@ function invoiceDraft(item: RecordedInvoice): InvoiceDraft {
   ])) as InvoiceDraft;
 }
 
+async function exportInvoices(items: RecordedInvoice[], sheetName: string, fileName: string) {
+  const { downloadInvoiceWorkbook } = await import('./invoiceWorkbook');
+  const rows = items.map(item => invoiceColumns.map(([field, , kind]) => {
+    const value = item[field];
+    if (value == null || value === '') return null;
+    if (kind === 'money') return Number(value);
+    if (kind === 'date') return new Date(`${value.slice(0, 10)}T00:00:00Z`);
+    if (kind === 'description') return opportunityText(value);
+    return value;
+  }));
+  downloadInvoiceWorkbook(sheetName, fileName, invoiceColumns.map(([, label]) => label), rows);
+}
+
 export function OpportunityInvoices(props: RecordedInvoiceProps) {
   const [recorded, setRecorded] = useState(false);
   return <>
@@ -72,6 +85,8 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
   const [edit, setEdit] = useState<{ item: RecordedInvoice; values: InvoiceDraft } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState('');
   const rowRef = useRef<HTMLTableRowElement>(null);
   const propertyListId = useId();
@@ -141,18 +156,33 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
     setEdit({ item, values: invoiceDraft(item) });
   }
 
+  async function download() {
+    setExporting(true);
+    setExportError('');
+    try {
+      const searchParams = new URLSearchParams({ search: search.trim() });
+      const items = await request<RecordedInvoice[]>(`/recorded-invoices/export?${searchParams}`);
+      await exportInvoices(items, 'Recorded invoices', 'recorded-invoices');
+    } catch (failure) {
+      setExportError(`Could not download recorded invoices. ${(failure as Error).message}`);
+    } finally { setExporting(false); }
+  }
+
   return <section className="opportunities-table-section" aria-labelledby="recorded-invoices-title">
     <div className="opportunities-table-heading">
       <div><h2 id="recorded-invoices-title">Recorded invoices</h2>{!loading && !error && <span>{data.total.toLocaleString()} recorded</span>}</div>
-      <div className="opportunities-table-tools opportunities-invoice-search">
-        <SearchField aria-label="Search recorded invoices" placeholder="Search property, estimate or invoice…" value={search}
-          disabled={Boolean(edit)} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+      <div className="opportunities-table-tools opportunities-invoice-toolbar">
+        <div className="opportunities-invoice-search"><SearchField aria-label="Search recorded invoices" placeholder="Search property, estimate or invoice…" value={search}
+          disabled={Boolean(edit)} onChange={event => { setSearch(event.target.value); setPage(1); }} /></div>
+        <button type="button" className="opportunities-button opportunities-button-secondary" disabled={loading || exporting || Boolean(edit)}
+          onClick={() => void download()}><WorkspaceIcon name="download" />{exporting ? 'Downloading…' : 'Download Excel'}</button>
         <button type="button" className="opportunities-icon-action" aria-label="Refresh recorded invoices" disabled={loading || Boolean(edit)}
           onClick={() => setVersion(value => value + 1)}><WorkspaceIcon name="refresh" /></button>
       </div>
     </div>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}</p>}
     {saveError && <p className="opportunities-message opportunities-error" role="alert">{saveError}</p>}
+    {exportError && <p className="opportunities-message opportunities-error" role="alert">{exportError}</p>}
     {message && <p className="opportunities-message" role="status">{message}</p>}
     <form onSubmit={event => void save(event)} onKeyDown={event => {
       if (event.key !== 'Escape' || !edit || saving || event.defaultPrevented) return;
@@ -211,6 +241,8 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [version, setVersion] = useState(0);
+  const [exportError, setExportError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const formPrefix = useId();
 
   useEffect(() => {
@@ -253,13 +285,26 @@ function PendingInvoices({ request, canRecord, onRecorded }: InvoiceProps) {
     }
   }
 
+  async function download() {
+    setExporting(true);
+    setExportError('');
+    try { await exportInvoices(items, 'Ready to invoice', 'ready-to-invoice'); }
+    catch (failure) { setExportError(`Could not download pending invoices. ${(failure as Error).message}`); }
+    finally { setExporting(false); }
+  }
+
   return <section className="opportunities-table-section" aria-labelledby="invoice-queue-title">
     <div className="opportunities-table-heading">
       <div><h2 id="invoice-queue-title">Ready to invoice</h2>{!loading && !error && <span>{items.length.toLocaleString()} pending</span>}</div>
-      <button type="button" className="opportunities-icon-action" aria-label="Refresh pending invoices" disabled={loading || Boolean(savingId)}
-        onClick={() => setVersion(current => current + 1)}><WorkspaceIcon name="refresh" /></button>
+      <div className="opportunities-table-tools opportunities-invoice-toolbar">
+        <button type="button" className="opportunities-button opportunities-button-secondary" disabled={loading || exporting || Boolean(savingId) || Boolean(error && !items.length)}
+          onClick={() => void download()}><WorkspaceIcon name="download" />{exporting ? 'Downloading…' : 'Download Excel'}</button>
+        <button type="button" className="opportunities-icon-action" aria-label="Refresh pending invoices" disabled={loading || Boolean(savingId)}
+          onClick={() => setVersion(current => current + 1)}><WorkspaceIcon name="refresh" /></button>
+      </div>
     </div>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}</p>}
+    {exportError && <p className="opportunities-message opportunities-error" role="alert">{exportError}</p>}
     {message && <p className="opportunities-message" role="status">{message}</p>}
     <div className="opportunities-table-wrap" role="region" aria-label="Pending invoices" tabIndex={0} aria-busy={loading}>
       <table className="opportunities-table opportunity-invoice-table opportunity-ready-invoice-table">
