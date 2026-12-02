@@ -49,7 +49,7 @@
 .chemicals-design .consumption-overview-heading h2 { margin: 0; color: #15233c; font-size: 22px; font-weight: 740; letter-spacing: -.025em; }
 .consumption-count-badge { border-radius: 20px; padding: 4px 10px; background: #fff0f2; color: #bd5365; font-size: 11px; font-weight: 650; }
 .consumption-overage-table-wrap { overflow: auto; max-height: 440px; }
-.consumption-overage-table { width: 100%; min-width: 660px; border-collapse: collapse; color: #253650; font-size: 13px; }
+.consumption-overage-table { width: 100%; min-width: 760px; border-collapse: collapse; color: #253650; font-size: 13px; }
 .consumption-overage-table thead { position: sticky; z-index: 1; top: 0; }
 .consumption-overage-table thead th { border-bottom: 1px solid #e4eaf3; padding: 12px 15px; background: #fbfcfe; color: #697d98; font-size: 12px; font-weight: 500; text-align: center; }
 .consumption-overage-table thead th:first-child { text-align: left; }
