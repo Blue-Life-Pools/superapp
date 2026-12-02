@@ -76,8 +76,8 @@ export function OpportunityEditor({ item, initialValues, viewOnly = false, canEd
     setBusy(true); setError('');
     try {
       const payload = opportunityPayload(draft);
-      const changes = canEditInvoice ? payload : Object.fromEntries(opportunityFields
-        .filter(([field, , , group]) => group !== 'Invoice' && draft[field] !== initialDraft[field])
+      const changes = !item && canEditInvoice ? payload : Object.fromEntries(opportunityFields
+        .filter(([field, , , group]) => field in payload && (canEditInvoice || group !== 'Invoice') && draft[field] !== initialDraft[field])
         .map(([field]) => [field, payload[field]]));
       if (item) delete changes.categories;
       if (subcategories.length !== initialSubcategories.length || subcategories.some((entry, index) => entry.id !== initialSubcategories[index]?.id)) {
