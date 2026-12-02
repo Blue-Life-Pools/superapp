@@ -9,8 +9,8 @@ import { opportunityDurationLabel, currency, dateOnly, opportunityDraft, opportu
 const opportunityEditorFields = opportunityFields.filter(([field]) => field !== 'linkedPropertyName');
 const requesterDepartments = ['Operations', 'Commercial', 'Health Department'];
 
-export function AssignedTechnicianSelect({ label, value, onChange, disabled = false, showLabel = false }: {
-  label: string; value: string; onChange: (value: string) => void; disabled?: boolean; showLabel?: boolean;
+export function AssignedTechnicianSelect({ label, value, onChange, disabled = false, showLabel = false, compact = false }: {
+  label: string; value: string; onChange: (value: string) => void; disabled?: boolean; showLabel?: boolean; compact?: boolean;
 }) {
   const [names, setNames] = useState<string[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -26,15 +26,22 @@ export function AssignedTechnicianSelect({ label, value, onChange, disabled = fa
   const selected = [...new Set(value.split(';').map(name => name.trim()).filter(Boolean))];
   const selectedKeys = new Set(selected.map(name => name.toLowerCase()));
   const available = [...new Set(names ?? [])].filter(name => !selectedKeys.has(name.toLowerCase()));
-  let placeholder = selected.length ? 'Add another technician' : 'Select technician';
+  const inlineAdd = compact && selected.length > 0 && available.length > 0;
+  let placeholder = selected.length ? (inlineAdd ? 'Add' : 'Add another technician') : 'Select technician';
   if (failed) placeholder = 'Technicians unavailable';
   else if (names === null) placeholder = 'Loading technicians…';
   else if (!available.length) placeholder = names.length ? 'All active technicians assigned' : 'No active technicians';
 
-  return <div className="opportunity-technician-select">
+  const assignments = selected.length > 0 && <div className="opportunity-category-list">
+    {selected.map(name => <span key={name}>{name}<button type="button" aria-label={`Remove ${name}`} disabled={disabled}
+      onClick={() => onChange(selected.filter(current => current !== name).join('; '))}>×</button></span>)}
+  </div>;
+
+  return <div className={`opportunity-technician-select${compact ? ' opportunity-technician-select-compact' : ''}`}>
+    {compact && assignments}
     <label>
       {showLabel && <span>{label}</span>}
-      <select aria-label={label} value="" disabled={disabled || names === null || !available.length} onChange={event => {
+      <select className={inlineAdd ? 'opportunity-technician-add' : undefined} aria-label={label} value="" disabled={disabled || names === null || !available.length} onChange={event => {
         const name = event.target.value;
         if (name) onChange([...selected, name].join('; '));
       }}>
@@ -42,10 +49,7 @@ export function AssignedTechnicianSelect({ label, value, onChange, disabled = fa
         {available.map(name => <option key={name} value={name}>{name}</option>)}
       </select>
     </label>
-    {selected.length > 0 && <div className="opportunity-category-list">
-      {selected.map(name => <span key={name}>{name}<button type="button" aria-label={`Remove ${name}`} disabled={disabled}
-        onClick={() => onChange(selected.filter(current => current !== name).join('; '))}>×</button></span>)}
-    </div>}
+    {!compact && assignments}
   </div>;
 }
 

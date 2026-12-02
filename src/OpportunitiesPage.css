@@ -89,6 +89,8 @@
 .recorded-invoice-editing input[type="date"] { min-width: 128px; }
 .recorded-invoice-editing :is(select, input[list]) { min-width: 155px; }
 .recorded-invoice-editing textarea { min-width: 220px; resize: vertical; }
+.opportunity-recorded-invoice-table .opportunity-status-readonly { white-space: nowrap; }
+.recorded-invoice-technician { min-width: 198px; }
 .opportunities-invoice-tabs { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #e4e9f2; }
 .opportunities-invoice-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; background: #fff; color: #52627b; font: inherit; font-size: 13px; cursor: pointer; }
 .opportunities-invoice-tabs button[aria-pressed='true'] { border-color: #0866ff; color: #0866ff; font-weight: 600; }
@@ -129,6 +131,12 @@
 .opportunity-technician-select { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .opportunity-technician-select .opportunity-category-list > span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
 .opportunity-technician-select .opportunity-category-list button { flex-shrink: 0; }
+.opportunity-technician-select-compact { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.opportunity-technician-select-compact .opportunity-category-list { display: contents; }
+.opportunity-technician-select-compact .opportunity-category-list > span { min-height: 24px; padding-block: 2px; }
+.opportunity-technician-select-compact label { max-width: 100%; }
+.opportunity-technician-select-compact select { min-height: 30px; }
+.opportunity-technician-select-compact select.opportunity-technician-add { width: 62px; min-width: 0; }
 @media (min-width: 601px) { .opportunity-approval-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .opportunity-approval-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .opportunity-subcategory-search { min-width: 0; }

@@ -163,7 +163,7 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
     <div className="opportunities-table-wrap" role="region" aria-label="Recorded invoices" tabIndex={0} aria-busy={loading}>
       <table className="opportunities-table opportunity-invoice-table opportunity-recorded-invoice-table">
         <thead><tr>
-          {invoiceColumns.map(([field, label]) => <th key={field} scope="col">{label}</th>)}
+          {invoiceColumns.map(([field, label, kind]) => <th key={field} scope="col" className={kind === 'technician' ? 'recorded-invoice-technician' : undefined}>{label}</th>)}
           {canRecord && <th scope="col" className="recorded-invoice-actions" aria-label="Actions" />}
         </tr></thead>
         <tbody>
@@ -173,8 +173,8 @@ function RecordedInvoices({ request, canRecord, properties, onRecorded }: Record
               {invoiceColumns.map(([field, label, kind, maxLength]) => {
                 const editable = values && kind !== 'status';
                 const onChange = (next: string) => setEdit(current => current && { ...current, values: { ...current.values, [field]: next } });
-                return <td key={field} className={kind === 'description' ? 'opportunity-invoice-work' : undefined}>
-                  {editable ? kind === 'technician' ? <AssignedTechnicianSelect label={label} value={values[field]} disabled={saving} onChange={onChange} />
+                return <td key={field} className={kind === 'description' ? 'opportunity-invoice-work' : kind === 'technician' ? 'recorded-invoice-technician' : undefined}>
+                  {editable ? kind === 'technician' ? <AssignedTechnicianSelect label={label} value={values[field]} disabled={saving} onChange={onChange} compact />
                     : kind === 'description' ? <textarea aria-label={label} value={values[field]} maxLength={maxLength} disabled={saving} rows={2} onChange={event => onChange(event.target.value)} />
                     : <input aria-label={label} value={values[field]} type={kind === 'date' ? 'date' : 'text'} inputMode={kind === 'money' ? 'decimal' : undefined}
                       maxLength={maxLength || undefined} list={field === 'propertyName' ? propertyListId : undefined}
