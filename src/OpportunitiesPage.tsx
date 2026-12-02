@@ -129,7 +129,8 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
   }
   async function save(payload: ReturnType<typeof opportunityPayload>, id?: string) {
     const path = id ? `/${encodeURIComponent(id)}` : '';
-    await request(path, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const saved = await request<Opportunity>(path, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (id) setData(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, ...saved } : item) }));
     setMessage(id ? 'Opportunity updated.' : 'Opportunity created.'); setVersion((value) => value + 1);
   }
   async function changeStatus(item: Opportunity, status: string) {
