@@ -208,6 +208,7 @@ type Property = {
   createdAt?: string;
   name: string;
   code: string | null;
+  sku?: string | null;
   lifecycleStatus: string;
   serviceStartDate: string | null;
   leadSource: string | null;
@@ -296,7 +297,7 @@ type EditPropertyForm = {
   maintenanceChiefInfo: string;
 };
 
-type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate'>;
+type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate'> & { sku: string };
 
 type ContactForm = {
   firstName: string;
@@ -344,6 +345,7 @@ function isWaterBodyFormValid(waterBody: WaterBodyForm) {
 
 const emptyPropertyForm: PropertyForm = {
   name: '',
+  sku: '',
   leadSource: '',
   propertyType: '',
   segment: '',
@@ -1108,6 +1110,7 @@ function App() {
         (property) => {
           const values = [
             property.name,
+            property.sku ?? propertySku(property.id),
             property.city,
             property.state,
             property.segment,
@@ -2269,6 +2272,25 @@ function App() {
     }
   }
 
+  async function savePropertySku(propertyId: string, sku: string | null) {
+    const response = await fetch(`${API_URL}/properties/${propertyId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sku }),
+    });
+
+    if (!response.ok) throw new Error('Unable to save the SKU. Try again.');
+
+    const updatedProperty: Pick<Property, 'sku'> = await response.json();
+    setProperties((current) => current.map((property) =>
+      property.id === propertyId ? { ...property, sku: updatedProperty.sku } : property,
+    ));
+    setSelectedProperty((current) => current?.id === propertyId
+      ? { ...current, sku: updatedProperty.sku }
+      : current,
+    );
+  }
+
   async function saveProperty() {
     if (
       !selectedProperty ||
@@ -3251,7 +3273,19 @@ function App() {
           </section>
         ) : (
           <div className="property-grid">
-            {propertyTab === 'overview' && <CommercialPropertyOverview property={selectedProperty} serviceStart={serviceStartLabel} formatLabel={formatLabel} onEdit={startEditing} onRetrySharePoint={() => void retrySharePointFolder()} creatingSharePoint={creatingSharePointFolder} />}
+            {propertyTab === 'overview' && (
+              <CommercialPropertyOverview
+                key={selectedProperty.id}
+                property={selectedProperty}
+                serviceStart={serviceStartLabel}
+                defaultSku={propertySku(selectedProperty.id)}
+                formatLabel={formatLabel}
+                onEdit={startEditing}
+                onSaveSku={(sku) => savePropertySku(selectedProperty.id, sku)}
+                onRetrySharePoint={() => void retrySharePointFolder()}
+                creatingSharePoint={creatingSharePointFolder}
+              />
+            )}
 
             <section
               id="sales-activity"
@@ -3933,6 +3967,16 @@ function App() {
                   )}
                 </div>
 
+                <div className="form-field form-field-wide">
+                  <label htmlFor="new-sku">SKU</label>
+                  <input
+                    id="new-sku"
+                    maxLength={100}
+                    value={createForm.sku}
+                    onChange={(event) => updateCreateField('sku', event.target.value)}
+                  />
+                </div>
+
                 <div className="form-field">
                   <label htmlFor="new-type">Property Type *</label>
                   <select
@@ -4236,7 +4280,7 @@ function App() {
               <button type="button" onClick={() => setProposalStatusFilter(null)}>Show all</button>
             </div>}
           </div>
-          <SearchField wrapperClassName="workspace-search-toolbar" aria-label="Search commercial properties" placeholder="Search by property, city, management…" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <SearchField wrapperClassName="workspace-search-toolbar" aria-label="Search commercial properties" placeholder="Search by property, SKU, city…" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
 
         <div className="table-container">
@@ -4306,7 +4350,7 @@ function App() {
 
                     <td>
                       <span className="sku-code">
-                        {propertySku(property.id)}
+                        {property.sku ?? propertySku(property.id)}
                       </span>
                     </td>
 

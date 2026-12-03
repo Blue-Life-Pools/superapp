@@ -71,6 +71,10 @@
 .property-overview-fields dt { display: flex; align-items: center; gap: 10px; min-width: 0; color: #667b98; font-size: 12px; line-height: 1.5; }
 .property-overview-fields dt .workspace-icon { width: 16px; height: 16px; color: #607b9d; }
 .property-overview-fields dd { min-width: 0; margin: 0; color: #253650; font-size: 14px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
+.property-overview-fields > .property-overview-sku { grid-column: 1 / -1; grid-template-columns: 76px minmax(0, 1fr); }
+.property-sku-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.property-sku-actions input { width: min(100%, 220px); min-width: 0; min-height: 36px; border: 1px solid #dce5f1; border-radius: 9px; padding: 6px 10px; color: inherit; font: inherit; }
+.property-sku-error { margin: 6px 0 0; color: #b42318; font-size: 12px; }
 .property-workspace .property-overview-fields .lifecycle-badge { font-size: 10px; }
 .property-address-list { display: grid; gap: 11px; margin: 0; }
 .property-address-list > div { display: flex; align-items: center; gap: 13px; }
