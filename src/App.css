@@ -2658,6 +2658,7 @@ body.sidebar-collapsed .app-page { padding-left: 32px; }
   display: grid;
   place-items: center;
   border: 0;
+  border-radius: 14px;
   background: #0877a4;
   color: white;
   cursor: pointer;
@@ -2674,7 +2675,6 @@ body.sidebar-collapsed .app-page { padding-left: 32px; }
   width: 30px;
   height: 48px;
   border: 2px solid rgba(255, 255, 255, 0.8);
-  border-radius: 0 10px 10px 0;
   transform: translateY(-50%);
 }
 
@@ -2688,7 +2688,6 @@ body.sidebar-collapsed .app-page { padding-left: 32px; }
   left: 0;
   width: 30px;
   height: 52px;
-  border-radius: 0 10px 10px 0;
   transform: translateY(-50%);
 }
 
@@ -5363,14 +5362,14 @@ tbody tr:hover,
 
 @media (max-width: 800px) {
   /* Mobile uses the same collapse/expand control as the desktop sidebar. */
-  .sidebar-collapse-button { position: absolute; z-index: 2; top: -13px; left: 50%; display: grid !important; width: 34px; height: 24px; border-radius: 8px 8px 0 0; font-size: 0; transform: translateX(-50%); }
+  .sidebar-collapse-button { position: absolute; z-index: 2; top: -13px; left: 50%; display: grid !important; width: 34px; height: 24px; font-size: 0; transform: translateX(-50%); }
   .sidebar-collapse-button::after { content: "⌄"; font-size: 20px; line-height: 20px; }
   .mobile-sidebar-session { padding-left: 12px; }
   .app-sidebar.app-sidebar-collapsed { height: calc(44px + env(safe-area-inset-bottom)); padding: 0; }
   .app-sidebar.app-sidebar-collapsed .mobile-sidebar-session,
   .app-sidebar.app-sidebar-collapsed nav { display: none; }
   .app-sidebar.app-sidebar-collapsed .sidebar-collapse-button { display: none !important; }
-  .sidebar-expand-button { position: fixed; z-index: 50; right: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); display: grid !important; width: 34px; height: 34px; border-radius: 9px; font-size: 0; transform: translateX(50%); }
+  .sidebar-expand-button { position: fixed; z-index: 50; right: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); display: grid !important; width: 34px; height: 34px; font-size: 0; transform: translateX(50%); }
   .sidebar-expand-button::after { content: "⌃"; font-size: 20px; line-height: 20px; }
   body:has(.app-sidebar.app-sidebar-collapsed) .app-page { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   body:has(.app-sidebar.app-sidebar-collapsed[data-area-count="5"]) .app-page,
