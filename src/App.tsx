@@ -24,6 +24,7 @@ import { CommercialDashboard, CommercialPeriodFilter } from './CommercialDashboa
 import { buildCommercialStats, commercialProposalMonths, commercialProposalTrend, proposalInPeriod } from './commercialDashboardData';
 import './CommercialDashboard.css';
 import { CommercialPropertyOverview } from './CommercialPropertyOverview';
+import { PropertyRegistrationAlerts } from './PropertyRegistrationAlerts';
 import './CommercialPropertyOverview.css';
 import './WorkspaceSidebar.css';
 import './ChemicalsWorkspace.css';
@@ -2556,6 +2557,12 @@ function App() {
               {area.label}
             </button>
           ))}
+          {appSession && ['COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession.user.role) && (
+            <PropertyRegistrationAlerts key={appSession.user.id} onOpenProperty={(id) => {
+              navigateToArea('commercial');
+              void openProperty(id);
+            }} />
+          )}
         </nav>
         <div className="sidebar-footer">
           <img className="sidebar-logo" src="/blue-life-logo.png" alt="" aria-hidden="true" decoding="async" />

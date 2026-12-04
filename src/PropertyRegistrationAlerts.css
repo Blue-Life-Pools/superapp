@@ -1,0 +1,54 @@
+.workspace-sidebar nav .property-registration-trigger strong {
+  border-radius: 999px;
+  background: #e3efff;
+  color: #174e8f;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+
+.property-registration-dialog {
+  box-sizing: border-box;
+  width: min(580px, calc(100% - 32px));
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: 22px;
+  border: 1px solid #dce5f1;
+  border-radius: 15px;
+  background: #fff;
+  color: #253650;
+  box-shadow: 0 18px 45px #172e4a33;
+}
+
+.property-registration-dialog::backdrop { background: #162a4273; }
+.property-registration-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.property-registration-dialog h2 { margin: 0; font-size: 21px; }
+.property-registration-dialog p { color: #526781; font-size: 14px; }
+.property-registration-dialog ul { list-style: none; margin: 16px 0 0; padding: 0; }
+.property-registration-dialog li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 13px 0;
+  border-top: 1px solid #e0e7f1;
+}
+.property-registration-dialog li div { min-width: 0; overflow-wrap: anywhere; }
+.property-registration-dialog li p { margin: 4px 0; }
+.property-registration-dialog small { color: #526781; }
+.property-registration-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #0865b4;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.property-registration-link:hover { text-decoration: underline; }
+.property-registration-dialog .property-registration-error { color: #a91e16; }
+
+@media (max-width: 760px) {
+  .workspace-sidebar nav .property-registration-trigger { position: relative; }
+  .workspace-sidebar nav .property-registration-trigger strong { position: absolute; top: 4px; right: 4px; }
+}
