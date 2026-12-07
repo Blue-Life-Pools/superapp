@@ -66,7 +66,7 @@
 .workspace-sidebar .sidebar-logout { border-color: #dce4ef; background: #fff; color: #35567b; }
 
 .app-sidebar.workspace-sidebar.app-sidebar-collapsed {
-  top: 14px;
+  top: 50%;
   bottom: auto;
   left: 8px;
   width: auto;
@@ -77,6 +77,17 @@
 }
 .app-sidebar-collapsed .workspace-sidebar-header { margin: 0; }
 .app-sidebar-collapsed .workspace-sidebar-toggle { box-shadow: 0 2px 5px #173c710d; }
+
+@media (min-width: 801px) {
+  .app-sidebar.workspace-sidebar:not(.app-sidebar-collapsed) .workspace-sidebar-toggle {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    right: 0;
+    transform: translate(50%, -50%);
+  }
+  .app-sidebar.workspace-sidebar.app-sidebar-collapsed { transform: translateY(-50%); }
+}
 
 @media (max-width: 800px) {
   body:has(.app-sidebar.workspace-sidebar) .app-page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
