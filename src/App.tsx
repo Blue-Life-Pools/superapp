@@ -2542,10 +2542,9 @@ function App() {
             <img className="sidebar-logo" src="/blue-life-logo.png" alt="Blue Life Pool Service" decoding="async" />
           </div>
           <button className="workspace-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed(current => !current)}
-            aria-label={sidebarCollapsed ? 'Show navigation' : 'Hide navigation'} aria-expanded={!sidebarCollapsed} aria-controls="workspace-navigation"
-            title={sidebarCollapsed ? 'Show navigation' : 'Hide navigation'}>
-            <WorkspaceIcon name={sidebarCollapsed ? 'panel-left' : 'close'} />
-            <span>{sidebarCollapsed ? 'Menu' : 'Hide'}</span>
+            aria-label={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!sidebarCollapsed} aria-controls="workspace-navigation"
+            title={sidebarCollapsed ? 'Expand navigation' : 'Collapse navigation'}>
+            <WorkspaceIcon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} />
           </button>
         </div>
         <nav id="workspace-navigation" aria-label="Workspace" hidden={sidebarCollapsed}>

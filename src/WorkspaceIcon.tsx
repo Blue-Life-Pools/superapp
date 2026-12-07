@@ -29,7 +29,6 @@ const paths = {
   sliders: <><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 3v6m8 0v6m-8 0v6" /></>,
   download: <><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5" /></>,
   close: <path d="m6 6 12 12M6 18 18 6" />,
-  'panel-left': <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6l4 2" /></>,
   filter: <path d="M3 3h18v3l-7 8v7l-4-2v-5L3 6Z" />,
   'clipboard-check': <><rect x="4" y="5" width="16" height="17" rx="2" /><rect x="8" y="2" width="8" height="6" rx="2" /><path d="m8 15 3 3 5-6" /></>,
