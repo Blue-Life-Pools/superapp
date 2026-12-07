@@ -1,24 +1,116 @@
-/* One sidebar appearance for every area and property view. */
-.app-sidebar.workspace-sidebar .workspace-sidebar-caption { display: none; }
-@media (min-width: 801px) {
-  .app-sidebar.workspace-sidebar { border-right-color: #e2e8f0; background: linear-gradient(180deg, #fff, #fbfcfe); color: #182b49; box-shadow: 2px 0 12px #25385803; }
-  .app-sidebar.workspace-sidebar .sidebar-brand { justify-content: center; padding: 0 0 12px; }
-  .app-sidebar.workspace-sidebar .sidebar-brand .sidebar-logo { width: 164px; height: 112px; padding: 0; }
-  .app-sidebar.workspace-sidebar .sidebar-brand > div { display: none; }
-  .app-sidebar.workspace-sidebar .workspace-sidebar-caption { display: block; margin: 20px 12px 10px; color: #65758e; font-size: 10px; font-weight: 750; letter-spacing: .11em; }
-  .app-sidebar.workspace-sidebar nav { gap: 8px; margin-top: 0; }
-  .app-sidebar.workspace-sidebar nav button { gap: 14px; min-height: 48px; padding: 11px 14px; border-radius: 10px; color: #43536d; font-size: 14px; font-weight: 550; }
-  .app-sidebar.workspace-sidebar nav button > span { width: 23px; height: 25px; background: transparent; color: #63718b; }
-  .app-sidebar.workspace-sidebar nav .workspace-icon { width: 22px; height: 22px; }
-  .app-sidebar.workspace-sidebar nav button:hover { background: #f1f6fd; color: #0756ad; }
-  .app-sidebar.workspace-sidebar nav button.sidebar-active { background: linear-gradient(100deg, #e5f1ff, #eef5ff); color: #123c70; box-shadow: none; font-weight: 700; }
-  .app-sidebar.workspace-sidebar nav .sidebar-active > span { color: #0756ad; }
-  .app-sidebar.workspace-sidebar .sidebar-footer { padding-top: 18px; border-top-color: #e6ebf2; }
-  .app-sidebar.workspace-sidebar .sidebar-footer strong { color: #263b59; }
-  .app-sidebar.workspace-sidebar .sidebar-logout { border-color: #dce4ef; background: #fff; color: #35567b; }
-  .app-sidebar.workspace-sidebar .sidebar-collapse-button, .workspace-sidebar-toggle { background: #175ba6; box-shadow: 0 3px 8px #173c7120; }
+.app-sidebar.workspace-sidebar {
+  padding: 14px;
+  border-color: #e2e8f0;
+  background: linear-gradient(180deg, #fff, #fbfcfe);
+  color: #182b49;
+  box-shadow: 2px 0 12px #25385808;
 }
+
+.workspace-sidebar-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.workspace-sidebar .sidebar-brand .sidebar-logo { width: 126px; height: 72px; padding: 0; }
+.workspace-sidebar [hidden] { display: none; }
+.workspace-sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  background: #fff;
+  color: #35567b;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workspace-sidebar-toggle:hover { background: #eef5ff; color: #0756ad; }
+.workspace-sidebar-toggle .workspace-icon { width: 19px; height: 19px; }
+
+.app-sidebar.workspace-sidebar nav {
+  min-height: 0;
+  gap: 4px;
+  margin-top: 0;
+  padding: 3px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #becde0 transparent;
+  scrollbar-gutter: stable;
+}
+.app-sidebar.workspace-sidebar nav[hidden] { display: none; }
+.app-sidebar.workspace-sidebar nav button {
+  flex: none;
+  min-height: 43px;
+  gap: 10px;
+  padding: 8px 10px;
+  color: #43536d;
+  font-size: 14px;
+  font-weight: 550;
+}
+.app-sidebar.workspace-sidebar nav button > span { flex: 0 0 22px; height: 23px; background: transparent; color: #63718b; }
+.app-sidebar.workspace-sidebar nav .workspace-icon { width: 21px; height: 21px; }
+.app-sidebar.workspace-sidebar nav button:hover { background: #f1f6fd; color: #0756ad; }
+.app-sidebar.workspace-sidebar nav button.sidebar-active { background: #e8f1fe; color: #123c70; box-shadow: none; font-weight: 700; }
+.app-sidebar.workspace-sidebar nav .sidebar-active > span { color: #0756ad; }
+.workspace-sidebar button:focus-visible { outline: 2px solid #0866ff; outline-offset: 1px; }
+
+.workspace-sidebar .sidebar-footer { flex: none; margin-top: 9px; padding-top: 11px; border-top-color: #e6ebf2; }
+.workspace-sidebar .sidebar-footer strong { color: #263b59; }
+.workspace-sidebar .sidebar-logout { border-color: #dce4ef; background: #fff; color: #35567b; }
+
+.app-sidebar.workspace-sidebar.app-sidebar-collapsed {
+  top: 14px;
+  bottom: auto;
+  left: 8px;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app-sidebar-collapsed .workspace-sidebar-header { margin: 0; }
+.app-sidebar-collapsed .workspace-sidebar-toggle { box-shadow: 0 2px 8px #173c711a; }
+
+@media (min-width: 801px) {
+  .app-sidebar-collapsed .workspace-sidebar-toggle span { display: none; }
+}
+
 @media (max-width: 800px) {
-  .app-sidebar.workspace-sidebar { border-top: 1px solid #dfe6f0; background: #fffffffa; }
-  .app-sidebar.workspace-sidebar nav .workspace-icon { width: 23px; height: 23px; }
+  body:has(.app-sidebar.workspace-sidebar) .app-page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has(.app-sidebar.workspace-sidebar:not(.app-sidebar-collapsed)) .app-page { padding-bottom: calc(min(60dvh, 360px) + 18px); }
+  .app-sidebar.workspace-sidebar {
+    box-sizing: border-box;
+    top: auto;
+    right: 0;
+    width: auto;
+    max-height: min(60dvh, 360px);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border: 1px solid #dfe6f0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px #173c711f;
+  }
+  .workspace-sidebar-header { margin-bottom: 5px; }
+  .workspace-sidebar .sidebar-brand .sidebar-logo { width: 85px; height: 40px; }
+  .app-sidebar.workspace-sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .workspace-sidebar .sidebar-footer { margin-top: 5px; padding-top: 6px; }
+  .workspace-sidebar .sidebar-footer .sidebar-logo { display: none; }
+  .workspace-sidebar .sidebar-logout { min-height: 32px; }
+  .app-sidebar.workspace-sidebar.app-sidebar-collapsed {
+    top: auto;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    left: auto;
+  }
+  .app-sidebar-collapsed .workspace-sidebar-toggle { min-height: 44px; padding-inline: 12px; }
 }

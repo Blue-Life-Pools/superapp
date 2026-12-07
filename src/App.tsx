@@ -685,8 +685,11 @@ function App() {
   const [healthUnassignedOnly, setHealthUnassignedOnly] = useState(false);
   const [reportsUnassignedOnly, setReportsUnassignedOnly] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return window.localStorage.getItem('bluelife-sidebar-collapsed') === 'true'; }
-    catch { return false; }
+    const mobile = window.matchMedia('(max-width: 800px)').matches;
+    try {
+      const saved = window.localStorage.getItem('bluelife-sidebar-collapsed');
+      return saved === null ? mobile : saved === 'true';
+    } catch { return mobile; }
   });
   const [propertyTab, setPropertyTab] = useState<PropertyTab>('overview');
   const [properties, setProperties] =
@@ -2532,26 +2535,31 @@ function App() {
       return id === 'complaints' || id === 'quality' || id === assignedArea || (role === 'COMMERCIAL' && id === 'opportunities');
     });
 
-    return (<>
-      <aside className={`app-sidebar workspace-sidebar${sidebarCollapsed ? ' app-sidebar-collapsed' : ''}`} data-area-count={areas.length} aria-label="BlueLife areas">
-        <button className="sidebar-collapse-button" type="button" onClick={() => setSidebarCollapsed(true)} aria-label="Hide navigation and use full screen" title="Hide navigation">‹</button>
-        <div className="sidebar-brand">
-          <img className="sidebar-logo" src="/blue-life-logo.png" alt="Blue Life Pool Service" decoding="async" />
-          <div><strong>BlueLife</strong><small>Internal App</small></div>
+    return (
+      <aside className={`app-sidebar workspace-sidebar${sidebarCollapsed ? ' app-sidebar-collapsed' : ''}`} aria-label="BlueLife areas">
+        <div className="workspace-sidebar-header">
+          <div className="sidebar-brand" hidden={sidebarCollapsed}>
+            <img className="sidebar-logo" src="/blue-life-logo.png" alt="Blue Life Pool Service" decoding="async" />
+          </div>
+          <button className="workspace-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed(current => !current)}
+            aria-label={sidebarCollapsed ? 'Show navigation' : 'Hide navigation'} aria-expanded={!sidebarCollapsed} aria-controls="workspace-navigation"
+            title={sidebarCollapsed ? 'Show navigation' : 'Hide navigation'}>
+            <WorkspaceIcon name={sidebarCollapsed ? 'panel-left' : 'close'} />
+            <span>{sidebarCollapsed ? 'Menu' : 'Hide'}</span>
+          </button>
         </div>
-        <p className="workspace-sidebar-caption">WORKSPACE</p>
-        <div className="mobile-sidebar-session">
-          <div><strong>{appSession?.user.name}</strong><small>{appSession?.user.role.toLowerCase()}</small></div>
-          <button type="button" onClick={() => void logoutApp()}>Log out</button>
-        </div>
-        <nav>
+        <nav id="workspace-navigation" aria-label="Workspace" hidden={sidebarCollapsed}>
           {areas.map((area) => (
             <button
               type="button"
               data-area={area.id}
               className={activeArea === area.id ? 'sidebar-active' : ''}
+              aria-current={activeArea === area.id ? 'page' : undefined}
               key={area.id}
-              onClick={() => navigateToArea(area.id)}
+              onClick={() => {
+                navigateToArea(area.id);
+                if (window.matchMedia('(max-width: 800px)').matches) setSidebarCollapsed(true);
+              }}
             >
               <span aria-hidden="true"><WorkspaceIcon name={area.id === 'commercial' ? 'chart' : area.id === 'invoicing' ? 'contract' : area.id} /></span>
               {area.label}
@@ -2560,18 +2568,18 @@ function App() {
           {appSession && ['COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession.user.role) && (
             <PropertyRegistrationAlerts key={appSession.user.id} onOpenProperty={(id) => {
               navigateToArea('commercial');
+              if (window.matchMedia('(max-width: 800px)').matches) setSidebarCollapsed(true);
               void openProperty(id);
             }} />
           )}
         </nav>
-        <div className="sidebar-footer">
+        <div className="sidebar-footer" hidden={sidebarCollapsed}>
           <img className="sidebar-logo" src="/blue-life-logo.png" alt="" aria-hidden="true" decoding="async" />
           <div className="sidebar-account"><strong>{appSession?.user.name}</strong><small>{appSession?.user.role.toLowerCase()}</small></div>
           <button className="sidebar-logout" type="button" onClick={() => void logoutApp()}>Log out</button>
         </div>
       </aside>
-      {sidebarCollapsed && <button className="sidebar-expand-button workspace-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed(false)} aria-label="Show navigation" title="Show navigation">›</button>}
-    </>);
+    );
   }
 
   async function logoutApp() {

@@ -47,8 +47,3 @@
 }
 .property-registration-link:hover { text-decoration: underline; }
 .property-registration-dialog .property-registration-error { color: #a91e16; }
-
-@media (max-width: 760px) {
-  .workspace-sidebar nav .property-registration-trigger { position: relative; }
-  .workspace-sidebar nav .property-registration-trigger strong { position: absolute; top: 4px; right: 4px; }
-}
