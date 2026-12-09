@@ -19,6 +19,7 @@ assert.equal(commercialBasePrice({ ...pool, category: 'SMALL' }).price, 600);
 assert.equal(commercialBasePrice({ ...pool, accessDifficulty: 'COMPLEX' }).price, 735);
 assert.equal(commercialBasePrice({ ...pool, disinfectionSystem: false }).price, 735);
 assert.equal(commercialBasePrice({ ...pool, frequency: '5x Weekly' }).price, 945);
+assert.equal(commercialBasePrice({ ...pool, frequency: '6x Weekly' }).price, 1050);
 for (const [size, rate] of [['SMALL', .17], ['MEDIUM', .22], ['LARGE', .24], ['EXTRA_LARGE', .24], ['', .2], ['UNKNOWN', .2], [null, .2], [undefined, .2]]) assert.equal(chemicalRateForSize(size), rate);
 const result = calculateProposal([pool, fountain], settings);
 assert.deepEqual([result.total, result.chemicalCost, result.chemicalBudget, result.laborCost, result.supplies, result.administration, result.estimatedGasoline, result.totalCost, result.profit, result.priceReference], [850, 84.45, 184, 170, 15, 17, 22.75, 309.2, 540.8, 680]);
