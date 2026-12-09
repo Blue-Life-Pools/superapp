@@ -2752,8 +2752,8 @@ function App() {
   if (activeArea === 'quality') return <QualityInspectionsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name, waterBodies: property.waterBodies }))} isSuperAdmin={appSession?.user.role === 'SUPER_ADMIN' || appSession?.user.role === 'OPERATIONS_DIRECTOR'} />;
   if (activeArea === 'opportunities') return <OpportunitiesPage sidebar={renderAppSidebar()}
     properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)}
-    canEdit={['REPORTS', 'COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}
-    canDelete={['REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')} />;
+    canEdit={['REPORTS', 'COMMERCIAL', 'HEALTH', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}
+    canDelete={['REPORTS', 'HEALTH', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')} />;
   if (activeArea === 'invoicing' && canAccessInvoicing) return <InvoicingPage sidebar={renderAppSidebar()} canRecord
     properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)} />;
   if (activeArea === 'home') return <PropertyHistoryPage sidebar={renderAppSidebar()} properties={properties} canEdit={appSession?.user.role === 'COMMERCIAL' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN'} onOpenHealth={appSession?.user.role === 'HEALTH' || appSession?.user.role === 'OPERATIONS_DIRECTOR' || appSession?.user.role === 'SUPER_ADMIN' ? () => navigateToArea('health', { healthUnassignedOnly: true }) : undefined} onOpenReports={appSession?.user.role === 'QUALITY' ? undefined : () => navigateToArea('reports', { reportsUnassignedOnly: true })} onNewProperty={() => openCreateForm('home')} onPropertyUpdated={(updatedProperty) => setProperties((current) => current.map((property) => property.id === updatedProperty.id ? { ...property, ...updatedProperty } : property))} />;
