@@ -63,7 +63,7 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
             {skuDraft === null ? (
               <div className="property-sku-actions">
                 <span>{property.sku ?? defaultSku}</span>
-                <button type="button" className="property-overview-edit" onClick={() => setSkuDraft(property.sku ?? '')}>
+                <button type="button" className="property-overview-edit" disabled={Boolean(property.sku)} onClick={() => setSkuDraft(property.sku ?? '')}>
                   {property.sku ? 'Edit SKU' : 'Assign SKU'}
                 </button>
               </div>
