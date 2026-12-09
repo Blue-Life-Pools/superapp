@@ -2495,6 +2495,8 @@ function App() {
           ? ['home', 'opportunities', 'reports', 'complaints', 'quality']
           : role === 'CHEMICALS'
             ? ['home', 'commercial', 'chemicals']
+          : role === 'HEALTH'
+            ? ['home', 'health', 'opportunities']
           : isNathalia
             ? ['home', 'quality']
             : ['home', 'complaints', 'quality'];
@@ -2531,6 +2533,7 @@ function App() {
       if (role === 'QUALITY') return id === 'quality';
       if (role === 'REPORTS') return id === 'opportunities' || id === 'reports' || id === 'quality' || (!isNathalia && id === 'complaints');
       if (role === 'CHEMICALS') return id === 'commercial' || id === 'chemicals';
+      if (role === 'HEALTH') return id === 'health' || id === 'opportunities';
       if (isNathalia) return id === 'reports' || id === 'quality';
       return id === 'complaints' || id === 'quality' || id === assignedArea || (role === 'COMMERCIAL' && id === 'opportunities');
     });
