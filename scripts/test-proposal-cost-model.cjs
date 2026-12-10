@@ -101,6 +101,6 @@ assert.equal(impossible.targetSupportedByRates, false);
 assert.ok(impossible.profit < 0, 'High editable costs must show an actual loss');
 const cents = calculateProposal([{ ...pool, monthlyPrice: 101, priceManuallyAdjusted: true }, { ...fountain, monthlyPrice: 101, priceManuallyAdjusted: true }], { ...settings, administrationPercent: .5 });
 assert.equal(cents.administration, 1.01, 'Round the selected percentage once on the total monthly fee');
-const fixedPriceFrequency = calculateProposal([{ ...pool, monthlyPrice: 700, priceManuallyAdjusted: true, frequency: '7x Weekly' }], settings);
+const fixedPriceFrequency = calculateProposal([{ ...pool, monthlyPrice: 700, priceManuallyAdjusted: true, frequency: '6x Weekly' }], settings);
 assert.equal(fixedPriceFrequency.laborCost, 140, 'Monthly labor must not multiply the percentage by visits again');
 console.log('PASS: route-based monthly fuel, adjustable costs, after-discount fees, target reference, missing inputs, and saved PDF totals.');
