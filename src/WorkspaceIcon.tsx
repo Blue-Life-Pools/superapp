@@ -11,6 +11,7 @@ const paths = {
   reports: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 12h8m-8 4h8" /></>,
   gasoline: <><path d="M3 21h12M5 21V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M5 11h8m0 3h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0v-7l-4-4m4 4h-2a1 1 0 0 1-1-1V8" /></>,
   complaints: <path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 10 10 0 0 1-4-.8L3 21l1.7-5.1A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5Z" />,
+  comments: <><path d="M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" /><path d="M7 10h10M7 14h6" /></>,
   quality: <><circle cx="12" cy="8" r="6" /><path d="m9 8 2 2 4-4M8 13l-1 9 5-3 5 3-1-9" /></>,
   activity: <path d="M2 12h4l3-8 5 16 3-8h5" />,
   link: <><path d="m10 13 4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 -1)" /></>,
