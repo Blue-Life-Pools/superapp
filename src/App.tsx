@@ -16,7 +16,6 @@ import { ComplaintsPage } from './ComplaintsPage';
 import { QualityInspectionsPage } from './QualityInspectionsPage';
 import { InvoicingPage, OpportunitiesPage, opportunityRequest } from './OpportunitiesPage';
 import { XimeUpdatesPage } from './XimeOpportunityUpdates';
-import { QualityFindingPhotos } from './QualityFindingPhotos';
 import './App.css';
 import './PropertyHistoryPage.css';
 import { WorkspaceIcon } from './WorkspaceIcon';
@@ -32,7 +31,7 @@ import './WorkspaceSidebar.css';
 import './ChemicalsWorkspace.css';
 
 type AppArea = 'home' | 'commercial' | 'opportunities' | 'invoicing' | 'chemicals' | 'health' | 'reports' | 'updates' | 'gasoline' | 'complaints' | 'quality';
-type PropertyTab = 'overview' | 'commercial' | 'estimates' | 'contracts' | 'quality';
+type PropertyTab = 'overview' | 'commercial';
 const invoicingRoles = new Set(['CHEMICALS', 'COMMERCIAL', 'REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN']);
 
 function initialAppArea(): AppArea {
@@ -67,31 +66,6 @@ type WaterBody = {
   size: string | null;
   gallons: number | null;
   active: boolean;
-};
-
-type QuickBooksEstimateLine = {
-  id: string;
-  lineNumber: number;
-  itemRefId: string | null;
-  itemName: string | null;
-  description: string | null;
-  quantity: string | number | null;
-  unitPrice: string | number | null;
-  amount: string | number | null;
-  taxCode: string | null;
-};
-
-type QuickBooksEstimate = {
-  id: string;
-  estimateNumber: string;
-  status: string;
-  estimateDate: string | null;
-  totalAmount: string | number | null;
-  subtotalAmount: string | number | null;
-  taxAmount: string | number | null;
-  customerMemo: string | null;
-  lastSyncedAt: string | null;
-  lines: QuickBooksEstimateLine[];
 };
 
 type SalesActivityStatus = 'CREATED' | 'SENT' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
@@ -240,47 +214,7 @@ type Property = {
   contacts: ContactRelation[];
   waterBodies: WaterBody[];
   salesActivities: SalesActivity[];
-  quickbooksEstimates: QuickBooksEstimate[];
 };
-
-type PropertyQualityInspection = {
-  id: string;
-  propertyId: string;
-  visitDate: string;
-  updatedAt?: string;
-  technicianName: string;
-  waterBody?: { name: string } | null;
-  readings: Record<string, string> | null;
-  dosages: Record<string, string> | null;
-  notes: string | null;
-  findings: Array<{
-    id?: string;
-    description: string;
-    severity: string;
-    status: string;
-    requiresEstimate: boolean;
-    resolvedByName?: string | null;
-    resolutionUpdatedByName?: string | null;
-    photos?: Array<{ name: string; data: string }>;
-  }>;
-};
-
-type PropertyReadingLevel = 'normal' | 'warning' | 'alert';
-
-function propertyReadingLevel(key: string, rawValue: string): PropertyReadingLevel {
-  const value = Number(rawValue);
-  if (!Number.isFinite(value)) return 'normal';
-  if (key === 'pH') return value < 7 || value > 7.8 ? 'alert' : value < 7.1 || value > 7.7 ? 'warning' : 'normal';
-  if (key === 'Chlorine') return value === 0 || value > 7 ? 'alert' : value <= 1 || value >= 6 ? 'warning' : 'normal';
-  if (key === 'Salt') return value > 4500 ? 'alert' : value >= 4000 ? 'warning' : 'normal';
-  if (key === 'Calcium') return value > 500 ? 'alert' : value >= 450 ? 'warning' : 'normal';
-  if (key === 'Alkalinity') return value < 80 || value > 120 ? 'alert' : value < 90 || value > 110 ? 'warning' : 'normal';
-  if (key === 'Phosphates') return value > 300 ? 'alert' : value >= 200 ? 'warning' : 'normal';
-  if (key === 'Stabilizer') return value < 30 || value > 60 ? 'alert' : value < 40 || value > 50 ? 'warning' : 'normal';
-  if (key === 'Saturation index') return value < -0.3 || value > 0.3 ? 'alert' : value <= -0.25 || value >= 0.25 ? 'warning' : 'normal';
-  if (key === 'Temperature') return value > 104 ? 'alert' : value >= 101 ? 'warning' : 'normal';
-  return 'normal';
-}
 
 type EditPropertyForm = {
   name: string;
@@ -639,15 +573,6 @@ function WaterBodiesEditor({
   );
 }
 
-function formatDashboardCurrency(value: number) {
-  return value.toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-}
-
 function proposalStatusLabel(status: SalesActivityStatus) {
   return status === 'SENT' ? 'Sent - No Response' : formatLabel(status);
 }
@@ -778,12 +703,6 @@ function App() {
     setDetailLoading,
   ] = useState(false);
 
-  const [propertyQualityInspections, setPropertyQualityInspections] =
-    useState<PropertyQualityInspection[]>([]);
-  const [propertyQualityLoading, setPropertyQualityLoading] = useState(false);
-  const [propertyQualityError, setPropertyQualityError] = useState('');
-  const [previewQualityPhoto, setPreviewQualityPhoto] = useState<{ name: string; data: string } | null>(null);
-
   const [editSection, setEditSection] = useState<PropertyOverviewSection | null>(null);
   const [propertyEditError, setPropertyEditError] = useState('');
   const propertyEditorRef = useRef<HTMLFormElement>(null);
@@ -879,33 +798,6 @@ function App() {
       });
     return () => controller.abort();
   }, [proposalEstimateKey, proposalEstimateRequest, proposalPropertyId]);
-
-  useEffect(() => {
-    if (!selectedProperty || propertyTab !== 'quality') return;
-
-    let cancelled = false;
-    setPropertyQualityLoading(true);
-    setPropertyQualityError('');
-    void fetch(`${API_URL}/quality-inspections?propertyId=${encodeURIComponent(selectedProperty.id)}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error('Could not load quality inspections.');
-        return response.json() as Promise<PropertyQualityInspection[]>;
-      })
-      .then((items) => {
-        if (cancelled) return;
-        setPropertyQualityInspections(
-          items.filter((item) => item.propertyId === selectedProperty.id),
-        );
-      })
-      .catch((error: Error) => {
-        if (!cancelled) setPropertyQualityError(error.message);
-      })
-      .finally(() => {
-        if (!cancelled) setPropertyQualityLoading(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [propertyTab, selectedProperty]);
 
   const adjustmentPercentage =
     managementStatus === 'VIP' ? vipDiscountPercentage :
@@ -2958,8 +2850,8 @@ function App() {
 
         <nav className="property-tabs" aria-label="Property workspace">
           {([
-            ['overview', 'Overview'], ['commercial', 'Commercial'], ['contracts', 'Contracts'], ['estimates', 'Estimates'], ['quality', 'Quality'],
-          ] as Array<[PropertyTab, string]>).map(([tab, label]) => <button type="button" className={propertyTab === tab ? 'property-tab-active' : ''} key={tab} aria-pressed={propertyTab === tab} onClick={() => setPropertyTab(tab)}><WorkspaceIcon name={({ overview: 'home', commercial: 'commercial', estimates: 'reports', contracts: 'contract', quality: 'quality' } as const)[tab]} />{label}</button>)}
+            ['overview', 'Overview'], ['commercial', 'Commercial'],
+          ] as Array<[PropertyTab, string]>).map(([tab, label]) => <button type="button" className={propertyTab === tab ? 'property-tab-active' : ''} key={tab} aria-pressed={propertyTab === tab} onClick={() => setPropertyTab(tab)}><WorkspaceIcon name={({ overview: 'home', commercial: 'commercial' } as const)[tab]} />{label}</button>)}
         </nav>
 
         {propertyTab === 'overview' && <section className="property-command-center" aria-label="Property journey">
@@ -2968,7 +2860,6 @@ function App() {
           {cardEditor?.section === 'journey' && cardEditor.content}
         </section>}
 
-        {(propertyTab === 'overview' || propertyTab === 'commercial') && (
           <div className="property-grid">
             {propertyTab === 'overview' && (
               <CommercialPropertyOverview
@@ -3349,143 +3240,6 @@ function App() {
               )}
             </section>
           </div>
-        )}
-
-        {propertyTab === 'estimates' && (
-          <section className="detail-card property-tab-panel qb-estimates-panel">
-            <div className="card-header">
-              <div>
-                <h2>QuickBooks estimates</h2>
-                <p>Estimate status and financial details synchronized from QuickBooks.</p>
-              </div>
-              <span className="qb-sync-badge">Automatic sync</span>
-            </div>
-            {selectedProperty.quickbooksEstimates.length === 0 ? (
-              <div className="property-tab-empty">
-                <strong>No QuickBooks estimates linked</strong>
-                <p>Once an estimate is synchronized, its number, status and line-item details will appear here.</p>
-              </div>
-            ) : (
-              <div className="qb-estimate-list">
-                {selectedProperty.quickbooksEstimates.map((estimate) => (
-                  <details className="qb-estimate-card" key={estimate.id}>
-                    <summary>
-                      <span className="qb-estimate-summary-main">
-                        <strong>Estimate #{estimate.estimateNumber}</strong>
-                        <small>{estimate.estimateDate ? new Date(estimate.estimateDate).toLocaleDateString('en-US') : 'Date not available'}</small>
-                      </span>
-                      <span className={`qb-estimate-status qb-estimate-status-${estimate.status.toLowerCase().replace(/\s+/g, '-')}`}>{estimate.status}</span>
-                      <b>{formatDashboardCurrency(Number(estimate.totalAmount ?? 0))}</b>
-                    </summary>
-                    <div className="qb-estimate-details">
-                      <div className="qb-estimate-meta">
-                        <span><small>Subtotal</small><b>{formatDashboardCurrency(Number(estimate.subtotalAmount ?? 0))}</b></span>
-                        <span><small>Tax</small><b>{formatDashboardCurrency(Number(estimate.taxAmount ?? 0))}</b></span>
-                        <span><small>Last synced</small><b>{estimate.lastSyncedAt ? new Date(estimate.lastSyncedAt).toLocaleString('en-US') : 'Not synchronized'}</b></span>
-                      </div>
-                      <div className="qb-estimate-lines">
-                        <div className="qb-estimate-line qb-estimate-line-header"><span>Part / description</span><span>Qty</span><span>Unit price</span><span>Amount</span></div>
-                        {estimate.lines.map((line) => (
-                          <div className="qb-estimate-line" key={line.id}>
-                            <span><strong>{line.itemName || line.description || 'Line item'}</strong>{line.itemName && line.description && <small>{line.description}</small>}</span>
-                            <span>{line.quantity ?? '—'}</span>
-                            <span>{line.unitPrice == null ? '—' : formatDashboardCurrency(Number(line.unitPrice))}</span>
-                            <span>{line.amount == null ? '—' : formatDashboardCurrency(Number(line.amount))}</span>
-                          </div>
-                        ))}
-                        {estimate.lines.length === 0 && <p className="qb-estimate-empty-lines">No line-item details available.</p>}
-                      </div>
-                      {estimate.customerMemo && <p className="qb-estimate-memo">{estimate.customerMemo}</p>}
-                    </div>
-                  </details>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {propertyTab === 'contracts' && (
-          <section className="detail-card property-tab-panel">
-            <div className="card-header"><div><h2>Contracts</h2><p>Maintenance agreements created after an approved commercial proposal.</p></div><button className="secondary-button" type="button">+ Add contract</button></div>
-            {approvedProposals === 0 ? <div className="property-tab-empty"><strong>No active maintenance contract</strong><p>When a maintenance proposal is approved, its contract stage will appear here.</p></div> : <div className="contract-summary"><div><span>Status</span><strong>Ready for contract</strong></div><div><span>Approved proposals</span><strong>{approvedProposals}</strong></div><div><span>SharePoint</span><strong>{selectedProperty.sharepointFolderUrl ? 'Folder ready' : 'Folder pending'}</strong></div></div>}
-          </section>
-        )}
-
-        {propertyTab === 'quality' && (
-          <section className="detail-card property-tab-panel property-quality-panel">
-            <div className="card-header">
-              <div>
-                <h2>Quality inspections</h2>
-                <p>Pool readings, chemical dosages and findings recorded for this property.</p>
-              </div>
-              <button className="secondary-button" type="button" onClick={() => navigateToArea('quality')}>
-                Open Quality
-              </button>
-            </div>
-            {propertyQualityLoading && <p className="property-tab-empty">Loading quality information...</p>}
-            {!propertyQualityLoading && propertyQualityError && <p className="property-tab-empty"><strong>{propertyQualityError}</strong></p>}
-            {!propertyQualityLoading && !propertyQualityError && propertyQualityInspections.length === 0 && (
-              <div className="property-tab-empty">
-                <strong>No quality inspections recorded</strong>
-                <p>Quality visits for this property will appear here once they are saved.</p>
-              </div>
-            )}
-            {!propertyQualityLoading && !propertyQualityError && propertyQualityInspections.length > 0 && (
-              <div className="property-quality-list">
-                {propertyQualityInspections.map((inspection) => (
-                  <article className="property-quality-visit" key={inspection.id}>
-                    <div className="property-quality-visit-header">
-                      <div>
-                        <span>{new Date(inspection.visitDate).toLocaleString('en-US', { timeZone: 'America/Bogota' })}</span>
-                        <h3>{inspection.waterBody?.name || 'Pool not specified'}</h3>
-                        <p>Technician: {inspection.technicianName}</p>
-                      </div>
-                      <strong>{inspection.findings.length} finding{inspection.findings.length === 1 ? '' : 's'}</strong>
-                    </div>
-                    <div className="property-quality-data-grid">
-                      <div>
-                        <h4>Readings</h4>
-                        <div className="property-quality-values">
-                          {Object.entries(inspection.readings || {}).filter(([, value]) => value).map(([key, value]) => {
-                            const level = propertyReadingLevel(key, String(value));
-                            return <span key={key} className={`property-quality-reading property-quality-reading-${level}`}><small>{key}</small><b>{value}</b>{level !== 'normal' && <em>{level === 'alert' ? 'Alert' : 'Review'}</em>}</span>;
-                          })}
-                          {Object.keys(inspection.readings || {}).length === 0 && <em>No readings recorded.</em>}
-                        </div>
-                      </div>
-                      <div>
-                        <h4>Dosages</h4>
-                        <div className="property-quality-values">
-                          {Object.entries(inspection.dosages || {}).filter(([, value]) => value).map(([key, value]) => (
-                            <span key={key}><small>{key}</small><b>{value}</b></span>
-                          ))}
-                          {Object.keys(inspection.dosages || {}).length === 0 && <em>No dosages recorded.</em>}
-                        </div>
-                      </div>
-                    </div>
-                    {inspection.notes && <p className="property-quality-notes">{inspection.notes}</p>}
-                    {inspection.findings.length > 0 && (
-                      <div className="property-quality-findings">
-                        <h4>Findings</h4>
-                        {inspection.findings.map((finding, index) => (
-                          <div className={`property-quality-finding property-quality-finding-${finding.severity.toLowerCase()}`} key={finding.id || `${inspection.id}-${index}`}>
-                            <QualityFindingPhotos inspectionId={inspection.id} findingId={finding.id} revision={inspection.updatedAt || inspection.visitDate} onPreview={setPreviewQualityPhoto} />
-                            <div>
-                              <strong>{finding.description}</strong>
-                              <span>{finding.severity.charAt(0) + finding.severity.slice(1).toLowerCase()} · {finding.status === 'IN_PROGRESS' ? 'In progress' : finding.status.charAt(0) + finding.status.slice(1).toLowerCase()}{finding.requiresEstimate ? ' · Requires estimate' : ''}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-
-
       </div>
     );
   }
@@ -4105,7 +3859,6 @@ function App() {
           Loading property...
         </div>
       )}
-      {previewQualityPhoto && <div className="history-quality-lightbox" role="dialog" aria-modal="true" aria-label="Finding photo preview" onClick={() => setPreviewQualityPhoto(null)}><button type="button" onClick={() => setPreviewQualityPhoto(null)} aria-label="Close photo">×</button><img src={previewQualityPhoto.data} alt={previewQualityPhoto.name || 'Finding'} /></div>}
     </div>
   );
 }
