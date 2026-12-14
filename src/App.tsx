@@ -284,6 +284,7 @@ function propertyReadingLevel(key: string, rawValue: string): PropertyReadingLev
 
 type EditPropertyForm = {
   name: string;
+  sku: string;
   leadSource: string;
   propertyType: string;
   segment: string;
@@ -300,7 +301,7 @@ type EditPropertyForm = {
   maintenanceChiefInfo: string;
 };
 
-type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate'> & { sku: string };
+type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate'>;
 
 type ContactForm = {
   firstName: string;
@@ -423,6 +424,7 @@ function propertyToForm(
 ): EditPropertyForm {
   return {
     name: property.name ?? '',
+    sku: property.sku ?? '',
     leadSource: property.leadSource ?? '',
     propertyType: property.propertyType ?? '',
     segment: property.segment ?? '',
@@ -684,6 +686,7 @@ async function uploadWaterBodyPhotoFiles(
 function App() {
   const [sharedChemicalAccess] = useState(hasSharedChemicalAccess);
   const [appSession, setAppSession] = useState<AppSession | null>(null);
+  const canEditSku = appSession?.user.email?.trim().toLowerCase() === 'technology@bluelifepools.com';
   const [updatesSession, setUpdatesSession] = useState<AppSession | null>(null);
   const canAccessUpdates = appSession !== null && updatesSession === appSession;
   const canAccessInvoicing = invoicingRoles.has(appSession?.user.role ?? '');
@@ -1482,6 +1485,7 @@ function App() {
           },
           body: JSON.stringify({
             ...createForm,
+            sku: canEditSku ? createForm.sku.trim() || undefined : undefined,
             name: createForm.name.trim(),
             addressLine1:
               createForm.addressLine1.trim(),
@@ -2304,25 +2308,6 @@ function App() {
     }
   }
 
-  async function savePropertySku(propertyId: string, sku: string | null) {
-    const response = await fetch(`${API_URL}/properties/${propertyId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sku }),
-    });
-
-    if (!response.ok) throw new Error('Unable to save the SKU. Try again.');
-
-    const updatedProperty: Pick<Property, 'sku'> = await response.json();
-    setProperties((current) => current.map((property) =>
-      property.id === propertyId ? { ...property, sku: updatedProperty.sku } : property,
-    ));
-    setSelectedProperty((current) => current?.id === propertyId
-      ? { ...current, sku: updatedProperty.sku }
-      : current,
-    );
-  }
-
   async function saveProperty() {
     if (!selectedProperty || !editForm || !editSection || saving) return;
     const property = selectedProperty;
@@ -2330,7 +2315,7 @@ function App() {
     const previous = propertyToForm(property);
     const sectionFields: Record<PropertyOverviewSection, (keyof EditPropertyForm)[]> = {
       journey: ['serviceStartDate'],
-      information: ['name', 'propertyType', 'segment', 'leadSource', 'managementCompanyName', 'serviceStartDate', 'maintenanceChiefInfo'],
+      information: ['name', 'propertyType', 'segment', 'leadSource', 'managementCompanyName', 'serviceStartDate', 'maintenanceChiefInfo', ...(canEditSku ? ['sku' as const] : [])],
       address: ['addressLine1', 'city', 'county', 'state', 'zipCode'],
       contacts: [],
       waterBodies: [],
@@ -2733,6 +2718,7 @@ function App() {
       onRetryHistory={() => setProposalHistoryRefresh(value => value + 1)}
     />;
     const approvedProposals = selectedProperty.salesActivities.filter((activity) => activity.status === 'APPROVED').length;
+    const defaultSku = propertySku(selectedProperty.id);
     const isClient = selectedProperty.lifecycleStatus === 'CLIENT';
     const serviceStartLabel = selectedProperty.serviceStartDate ? new Date(selectedProperty.serviceStartDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—';
     const journey = [
@@ -2764,6 +2750,9 @@ function App() {
             {input('managementCompanyName', 'Management company')}
             {input('serviceStartDate', 'Service start date', 'date')}
             {input('maintenanceChiefInfo', 'Maintenance contact information')}
+            {canEditSku && <label className="form-field"><span>SKU</span><input maxLength={100}
+              placeholder={defaultSku} value={editForm.sku}
+              onChange={event => updateField('sku', event.target.value)} /></label>}
           </>;
         case 'address':
           return <>
@@ -2986,11 +2975,10 @@ function App() {
                 key={selectedProperty.id}
                 property={selectedProperty}
                 serviceStart={serviceStartLabel}
-                defaultSku={propertySku(selectedProperty.id)}
+                defaultSku={defaultSku}
                 formatLabel={formatLabel}
                 editor={cardEditor}
                 onEdit={startEditing}
-                onSaveSku={(sku) => savePropertySku(selectedProperty.id, sku)}
                 onRetrySharePoint={() => void retrySharePointFolder()}
                 creatingSharePoint={creatingSharePointFolder}
               />
@@ -3676,7 +3664,7 @@ function App() {
                   )}
                 </div>
 
-                <div className="form-field form-field-wide">
+                {canEditSku && <div className="form-field form-field-wide">
                   <label htmlFor="new-sku">SKU</label>
                   <input
                     id="new-sku"
@@ -3684,7 +3672,7 @@ function App() {
                     value={createForm.sku}
                     onChange={(event) => updateCreateField('sku', event.target.value)}
                   />
-                </div>
+                </div>}
 
                 <div className="form-field">
                   <label htmlFor="new-type">Property Type *</label>

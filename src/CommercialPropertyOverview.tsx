@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { PropertyEstimateApprovers } from './PropertyEstimateApprovers';
 import { PropertyCardEditButton } from './PropertyCardEditButton';
@@ -16,33 +16,13 @@ type OverviewProperty = {
   waterBodies: Array<{ id: string; name: string; type: string; size: string | null; gallons: number | null }>;
 };
 
-export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, onSaveSku, onRetrySharePoint, creatingSharePoint }: {
+export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, onRetrySharePoint, creatingSharePoint }: {
   property: OverviewProperty; serviceStart: string; defaultSku: string;
   formatLabel: (value: string | null) => string;
   editor: { section: PropertyOverviewSection; content: ReactNode } | null;
-  onEdit: (section: PropertyOverviewSection) => void; onSaveSku: (sku: string | null) => Promise<void>;
+  onEdit: (section: PropertyOverviewSection) => void;
   onRetrySharePoint: () => void; creatingSharePoint: boolean;
 }) {
-  const [skuDraft, setSkuDraft] = useState<string | null>(null);
-  const [savingSku, setSavingSku] = useState(false);
-  const [skuSaveFailed, setSkuSaveFailed] = useState(false);
-
-  async function saveSku(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (skuDraft === null || savingSku) return;
-
-    setSavingSku(true);
-    setSkuSaveFailed(false);
-    try {
-      await onSaveSku(skuDraft.trim() || null);
-      setSkuDraft(null);
-    } catch {
-      setSkuSaveFailed(true);
-    } finally {
-      setSavingSku(false);
-    }
-  }
-
   const status = property.lifecycleStatus === 'INACTIVE' ? 'Inactive' : property.lifecycleStatus === 'CLIENT' ? 'Client' : 'Lead';
   const fields = [
     { label: 'Property Type', value: formatLabel(property.propertyType), icon: 'home' },
@@ -51,6 +31,7 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
     { label: 'Commercial Status', value: status, icon: 'users', status: true },
     { label: 'Service Start', value: serviceStart, icon: 'calendar' },
     { label: 'Management Company', value: property.managementCompany?.name || '—', icon: 'properties' },
+    { label: 'SKU', value: property.sku ?? defaultSku, icon: 'tag' },
   ] as const;
   const address = [
     { label: 'Address', value: property.addressLine1, icon: 'pin' },
@@ -66,41 +47,6 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
       <div className="property-overview-heading"><h2><WorkspaceIcon name="info" />Property Information</h2>{editButton('information', 'property information')}</div>
       {editor?.section === 'information' ? editor.content : <dl className="property-overview-fields">
         {fields.map((field) => <div key={field.label}><dt><WorkspaceIcon name={field.icon} /><span>{field.label}</span></dt><dd>{'status' in field ? <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus.toLowerCase()}`}>{field.value}</span> : field.value}</dd></div>)}
-        <div className="property-overview-sku">
-          <dt><WorkspaceIcon name="tag" /><span>SKU</span></dt>
-          <dd>
-            {skuDraft === null ? (
-              <div className="property-sku-actions">
-                <span>{property.sku ?? defaultSku}</span>
-                <button type="button" className="property-overview-edit" disabled={Boolean(property.sku)} onClick={() => setSkuDraft(property.sku ?? '')}>
-                  {property.sku ? 'Edit SKU' : 'Assign SKU'}
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={saveSku}>
-                <div className="property-sku-actions">
-                  <input
-                    aria-label="SKU"
-                    placeholder={defaultSku}
-                    maxLength={100}
-                    value={skuDraft}
-                    onChange={(event) => setSkuDraft(event.target.value)}
-                    disabled={savingSku}
-                    autoFocus
-                  />
-                  <button type="submit" className="primary-button" disabled={savingSku}>
-                    {savingSku ? 'Saving…' : 'Save SKU'}
-                  </button>
-                  <button type="button" className="property-overview-edit" disabled={savingSku} onClick={() => {
-                    setSkuDraft(null);
-                    setSkuSaveFailed(false);
-                  }}>Cancel</button>
-                </div>
-                {skuSaveFailed && <p className="property-sku-error" role="alert">Unable to save the SKU. Try again.</p>}
-              </form>
-            )}
-          </dd>
-        </div>
       </dl>}
     </article>
     <article className="property-overview-section property-address-section"><div className="property-overview-heading"><h2><WorkspaceIcon name="pin" />Address</h2>{editButton('address', 'address')}</div>
