@@ -65,6 +65,46 @@
 .property-overview-edit, .property-folder-link { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 7px; min-height: 33px; border: 1px solid #dce5f1; border-radius: 9px; padding: 6px 11px; background: #fff; color: #425976; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .property-overview-edit .workspace-icon, .property-folder-link .workspace-icon { width: 16px; height: 16px; }
 .property-overview-edit:hover, .property-folder-link:hover { border-color: #99bde5; background: #f5f9ff; }
+.property-card-edit-button {
+  display: inline-grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #dce5f1;
+  border-radius: 8px;
+  background: #fff;
+  color: #425976;
+  cursor: pointer;
+}
+.property-workspace .property-card-edit-button .workspace-icon { width: 15px; height: 15px; color: inherit; }
+.property-card-edit-button:not(:disabled):hover { border-color: #99bde5; background: #f5f9ff; }
+.property-card-edit-button:disabled { opacity: .5; cursor: default; }
+.property-card-editor { display: grid; min-width: 0; gap: 12px; }
+.property-card-editor > fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.property-card-editor .form-field { min-width: 0; }
+.property-card-editor .form-field > span { color: #425976; font-size: 12px; font-weight: 600; }
+.property-card-editor .form-field > :is(input, select, textarea) { box-sizing: border-box; min-width: 0; padding: 8px 9px; }
+.property-card-editor .form-section-title > div { display: none; }
+.property-card-editor-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.property-command-center > .property-card-editor { padding: 0 21px 17px; }
+.property-card-editor .water-body-editor {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'type type' 'name name' 'technician technician' 'size gallons' 'photos photos' 'remove remove';
+  gap: 10px;
+  padding: 10px;
+}
+.property-card-editor .water-body-editor-spa { grid-template-areas: 'type type' 'name name' 'technician technician' 'gallons gallons' 'photos photos' 'remove remove'; }
+.property-card-editor .water-body-technician-field { grid-area: technician; }
+.property-card-editor .water-body-remove { justify-self: start; }
 .property-overview-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; margin: 0; }
 .property-overview-fields > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); align-items: center; gap: 13px; min-width: 0; min-height: 37px; padding: 5px 0; }
 .property-overview-fields > div:nth-child(even) { border-left: 1px solid #e0e7f1; padding-left: 20px; }

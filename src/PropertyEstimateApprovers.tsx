@@ -2,16 +2,19 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API_URL, apiFetch } from './api';
 import { estimateRecipients, estimateSourceLabel, type EstimateDirectoryEntry, type EstimatePropertyContact } from './estimateRecipients';
 import { WorkspaceIcon } from './WorkspaceIcon';
+import { PropertyCardEditButton } from './PropertyCardEditButton';
 import './PropertyEstimateApprovers.css';
 
 type RecipientDraft = { id: number; email: string; name: string };
 type Draft = { recipients: RecipientDraft[]; comment: string };
 
-export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, className = '' }: {
+export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, editDisabled, compactEdit, className = '' }: {
   propertyId: string;
   contacts: EstimatePropertyContact[];
   source: 'HOME' | 'COMMERCIAL';
   canEdit: boolean;
+  editDisabled?: boolean;
+  compactEdit?: boolean;
   className?: string;
 }) {
   const [directory, setDirectory] = useState<EstimateDirectoryEntry | null>();
@@ -95,7 +98,9 @@ export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdi
   return <section className={`property-estimate-approvers ${className}`} aria-label="Estimate Approvers">
     <div className="property-estimate-approver-heading">
       <h2><WorkspaceIcon name="mail" />Estimate Approvers</h2>
-      {canEdit && directory !== undefined && !draft && <button type="button" className="secondary-button" onClick={startEdit}>Edit approvers</button>}
+      {canEdit && directory !== undefined && !draft && (compactEdit
+        ? <PropertyCardEditButton label="Edit estimate approvers" onClick={startEdit} disabled={editDisabled} />
+        : <button type="button" className="secondary-button" onClick={startEdit}>Edit approvers</button>)}
     </div>
     {directory === undefined && !error && <p role="status">Loading estimate approvers…</p>}
     {error && <div className="property-estimate-approver-error" role="alert">

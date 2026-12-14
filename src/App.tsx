@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { API_URL, apiFetch as fetch, getAppToken, setAppToken } from './api';
 import type { ProposalPdfData } from './proposalPdf';
 import { ProposalCalculator } from './ProposalCalculator';
@@ -23,7 +23,8 @@ import { SearchField } from './SearchField';
 import { CommercialDashboard, CommercialPeriodFilter } from './CommercialDashboard';
 import { buildCommercialStats, commercialProposalMonths, commercialProposalTrend, proposalInPeriod } from './commercialDashboardData';
 import './CommercialDashboard.css';
-import { CommercialPropertyOverview } from './CommercialPropertyOverview';
+import { CommercialPropertyOverview, type PropertyOverviewSection } from './CommercialPropertyOverview';
+import { PropertyCardEditButton } from './PropertyCardEditButton';
 import { PropertyRegistrationAlerts } from './PropertyRegistrationAlerts';
 import './CommercialPropertyOverview.css';
 import './WorkspaceSidebar.css';
@@ -315,6 +316,7 @@ type EditContactForm = ContactForm & {
 
 type WaterBodyForm = {
   id?: string;
+  active?: boolean;
   name: string;
   technicianName: string;
   type: string;
@@ -507,8 +509,10 @@ function WaterBodiesEditor({
                     }
                   >
                     <option value="SWIMMING_POOL">Swimming Pool</option>
+                    <option value="POOL">Pool</option>
                     <option value="SPA">Spa</option>
                     <option value="COLD_PLUNGE">Cold Plunge</option>
+                    <option value="FOUNTAIN">Fountain</option>
                     <option value="KIDDIE_POOL">Kiddie Pool</option>
                     <option value="SPLASH_PAD">Splash Pad</option>
                     <option value="DECORATIVE_WATER_FEATURE">
@@ -762,10 +766,12 @@ function App() {
   const [propertyQualityError, setPropertyQualityError] = useState('');
   const [previewQualityPhoto, setPreviewQualityPhoto] = useState<{ name: string; data: string } | null>(null);
 
-  const [
-    isEditing,
-    setIsEditing,
-  ] = useState(false);
+  const [editSection, setEditSection] = useState<PropertyOverviewSection | null>(null);
+  const [propertyEditError, setPropertyEditError] = useState('');
+  const propertyEditorRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (editSection) propertyEditorRef.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
+  }, [editSection, propertyTab]);
 
   const [
     saving,
@@ -1201,7 +1207,7 @@ function App() {
       setProposalDraftNotes(previewActivity?.notes ?? data.salesActivities[0]?.notes ?? '');
       setFocusedReminderActivityId(reminderActivityId ?? null);
       setPropertyTab(reminderActivityId ? 'commercial' : 'overview');
-      setIsEditing(false);
+      setEditSection(null);
       setEditForm(null);
       setEditContacts([]);
       setEditWaterBodies([]);
@@ -1212,8 +1218,9 @@ function App() {
     }
   }
 
-  function startEditing() {
+  function startEditing(section: PropertyOverviewSection) {
     if (!selectedProperty) return;
+    setPropertyEditError('');
 
     setEditForm(
       propertyToForm(
@@ -1237,20 +1244,22 @@ function App() {
     setEditWaterBodies(
       selectedProperty.waterBodies.map((waterBody) => ({
         id: waterBody.id,
+        active: waterBody.active,
         name: waterBody.name,
         technicianName: waterBody.technicianName ?? '',
         type: waterBody.type,
-        size: waterBody.type === 'SPA' ? '' : waterBody.size ?? 'MEDIUM',
+        size: waterBody.type === 'SPA' ? '' : waterBody.size ?? '',
         gallons: waterBody.gallons?.toString() ?? '',
         photoFiles: [],
       })),
     );
 
-    setIsEditing(true);
+    setEditSection(section);
   }
 
   function cancelEditing() {
-    setIsEditing(false);
+    setEditSection(null);
+    setPropertyEditError('');
     setEditForm(null);
     setEditContacts([]);
     setEditWaterBodies([]);
@@ -1578,7 +1587,7 @@ function App() {
       );
       setDeletedProperties((current) => [deletedProperty, ...current]);
       setSelectedProperty(null);
-      setIsEditing(false);
+      setEditSection(null);
     } catch (error) {
       console.error(error);
       window.alert('The property could not be moved to Deleted Properties.');
@@ -2300,186 +2309,100 @@ function App() {
   }
 
   async function saveProperty() {
-    if (
-      !selectedProperty ||
-      !editForm
-    ) {
+    if (!selectedProperty || !editForm || !editSection || saving) return;
+    const property = selectedProperty;
+    const section = editSection;
+    const previous = propertyToForm(property);
+    const sectionFields: Record<PropertyOverviewSection, (keyof EditPropertyForm)[]> = {
+      journey: ['serviceStartDate'],
+      information: ['name', 'propertyType', 'segment', 'leadSource', 'managementCompanyName', 'serviceStartDate', 'maintenanceChiefInfo'],
+      address: ['addressLine1', 'city', 'county', 'state', 'zipCode'],
+      contacts: [],
+      waterBodies: [],
+      sharepoint: ['sharepointFolderUrl'],
+    };
+    const values = Object.fromEntries(sectionFields[section]
+      .filter(field => editForm[field].trim() !== previous[field].trim())
+      .map(field => [field, editForm[field].trim() || null]));
+    if (section === 'address' && ['addressLine1', 'city', 'state', 'zipCode'].some(field => field in values)) {
+      values.formattedAddress = [editForm.addressLine1.trim(), editForm.city.trim(),
+        [editForm.state.trim(), editForm.zipCode.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null;
+    }
+    const payload = {
+      ...values,
+      ...(section === 'contacts' ? { contacts: editContacts.map(contact => ({
+        contactId: contact.contactId,
+        firstName: contact.firstName.trim() || undefined,
+        lastName: contact.lastName.trim() || undefined,
+        role: contact.role,
+        email: contact.email.trim(),
+        phone: contact.phone.trim() || undefined,
+        isPrimary: contact.isPrimary,
+      })) } : {}),
+      ...(section === 'waterBodies' ? { waterBodies: editWaterBodies.map(body => ({
+        id: body.id,
+        name: body.name.trim(),
+        technicianName: body.technicianName.trim() || undefined,
+        type: body.type,
+        size: body.size || undefined,
+        gallons: body.gallons.trim() ? Number(body.gallons) : undefined,
+        active: body.active ?? true,
+      })) } : {}),
+    };
+    if (!Object.keys(payload).length) {
+      cancelEditing();
       return;
     }
 
+    setSaving(true);
+    setPropertyEditError('');
+    const path = API_URL + '/properties/' + property.id;
     try {
-      setSaving(true);
-
-      const response = await fetch(
-        `${API_URL}/properties/${selectedProperty.id}`,
-        {
-          method: 'PATCH',
-
-          headers: {
-            'Content-Type':
-              'application/json',
-          },
-
-          body: JSON.stringify({
-            name:
-              editForm.name.trim(),
-
-            leadSource:
-              editForm.leadSource ||
-              undefined,
-
-            propertyType:
-              editForm.propertyType ||
-              undefined,
-
-            segment:
-              editForm.segment ||
-              undefined,
-
-            serviceStartDate: editForm.serviceStartDate !== (selectedProperty.serviceStartDate?.slice(0, 10) ?? '')
-              ? editForm.serviceStartDate || null
-              : undefined,
-
-            managementCompanyName:
-              editForm.managementCompanyName.trim(),
-
-            addressLine1:
-              editForm.addressLine1 ||
-              undefined,
-
-            city:
-              editForm.city ||
-              undefined,
-
-            county:
-              editForm.county ||
-              undefined,
-
-            state:
-              editForm.state ||
-              undefined,
-
-            zipCode:
-              editForm.zipCode ||
-              undefined,
-
-            sharepointFolderUrl:
-              editForm
-                .sharepointFolderUrl ||
-              undefined,
-
-            maintenanceChiefInfo:
-              editForm
-                .maintenanceChiefInfo ||
-              undefined,
-
-            contacts: editContacts.map((contact) => ({
-              contactId: contact.contactId,
-              firstName: contact.firstName.trim() || undefined,
-              lastName: contact.lastName.trim() || undefined,
-              role: contact.role,
-              email: contact.email.trim(),
-              phone: contact.phone.trim() || undefined,
-              isPrimary: contact.isPrimary,
-            })),
-            waterBodies: editWaterBodies.map((waterBody) => ({
-              name: waterBody.name.trim(),
-              technicianName: waterBody.technicianName.trim() || undefined,
-              type: waterBody.type,
-              size: waterBody.size || undefined,
-              gallons: waterBody.gallons ? Number(waterBody.gallons) : undefined,
-              active: true,
-            })),
-
-          }),
-        },
-      );
-
+      const response = await fetch(path, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
       if (!response.ok) {
-        const error =
-          await response.json();
-
-        console.error(error);
-
-        window.alert(
-          'Could not save property changes.',
-        );
-
-        return;
+        const body = await response.json().catch(() => null);
+        const message = Array.isArray(body?.message) ? body.message.join(' ') : body?.message;
+        throw new Error(message || 'Could not save property changes.');
       }
 
-      const updatedProperty =
-        await response.json();
-
-      const refreshedResponse =
-        await fetch(
-          `${API_URL}/properties/${selectedProperty.id}`,
-        );
-
-      let completeProperty: Property =
-        updatedProperty as Property;
-      if (
-        refreshedResponse.ok
-      ) {
-        completeProperty =
-          await refreshedResponse.json();
-      }
+      let completeProperty: Property = { ...property, ...await response.json() };
+      const refreshedResponse = await fetch(path).catch(() => null);
+      if (refreshedResponse?.ok) completeProperty = await refreshedResponse.json();
 
       let photoUploadFailures = 0;
-      const usedWaterBodyIds = new Set<string>();
-      for (const formWaterBody of editWaterBodies) {
-        const files = formWaterBody.photoFiles ?? [];
-        if (files.length === 0) continue;
-
-        const updatedWaterBody = completeProperty.waterBodies.find(
-          (candidate) =>
-            candidate.name === formWaterBody.name.trim() &&
-            !usedWaterBodyIds.has(candidate.id),
-        );
-
-        if (!updatedWaterBody) {
-          photoUploadFailures += files.length;
-          continue;
+      if (section === 'waterBodies') {
+        const originalIds = new Set(property.waterBodies.map(body => body.id));
+        const usedIds = new Set<string>();
+        for (const body of editWaterBodies.filter(body => !body.id)) {
+          const savedBody = completeProperty.waterBodies.find(candidate => candidate.name === body.name.trim()
+            && candidate.type === body.type && !originalIds.has(candidate.id) && !usedIds.has(candidate.id));
+          if (savedBody) {
+            usedIds.add(savedBody.id);
+            photoUploadFailures += await uploadWaterBodyPhotoFiles(property.id, savedBody.id, body.photoFiles ?? []);
+          } else {
+            photoUploadFailures += body.photoFiles?.length ?? 0;
+          }
         }
-
-        usedWaterBodyIds.add(updatedWaterBody.id);
-        photoUploadFailures += await uploadWaterBodyPhotoFiles(
-          completeProperty.id,
-          updatedWaterBody.id,
-          files,
-        );
+        for (const body of editWaterBodies) {
+          if (body.id && body.photoFiles?.length) {
+            photoUploadFailures += await uploadWaterBodyPhotoFiles(property.id, body.id, body.photoFiles);
+          }
+        }
       }
 
-      setSelectedProperty(
-        completeProperty,
-      );
-
-      setProperties(
-        properties.map(
-          (property) =>
-            property.id ===
-            completeProperty.id
-              ? completeProperty
-              : property,
-        ),
-      );
-
-      setIsEditing(false);
-      setEditForm(null);
-      setEditContacts([]);
-      setEditWaterBodies([]);
+      setSelectedProperty(current => current?.id === property.id ? completeProperty : current);
+      setProperties(current => current.map(item => item.id === property.id ? completeProperty : item));
+      cancelEditing();
 
       if (photoUploadFailures > 0) {
-        window.alert(
-          `Property saved, but ${photoUploadFailures} photo${photoUploadFailures === 1 ? '' : 's'} could not be uploaded. You can try again later.`,
-        );
+        window.alert('Property saved, but ' + photoUploadFailures + ' photo' + (photoUploadFailures === 1 ? '' : 's') + ' could not be uploaded.');
       }
     } catch (error) {
-      console.error(error);
-
-      window.alert(
-        'Could not save property changes.',
-      );
+      setPropertyEditError((error as Error).message || 'Could not save property changes.');
     } finally {
       setSaving(false);
     }
@@ -2792,6 +2715,198 @@ function App() {
       { label: 'Service Start', complete: isClient, date: selectedProperty.serviceStartDate ? serviceStartLabel : null },
     ];
     const currentStage = journey.findIndex((stage) => !stage.complete);
+
+    function propertyCardFields() {
+      if (!editForm) return null;
+      const input = (field: keyof EditPropertyForm, label: string, type = 'text') =>
+        <label className="form-field"><span>{label}</span><input type={type} required={field === 'name'} value={editForm[field]} onChange={event => updateField(field, event.target.value)} /></label>;
+      const select = (field: keyof EditPropertyForm, label: string, options: [string, string][]) =>
+        <label className="form-field"><span>{label}</span><select value={editForm[field]} onChange={event => updateField(field, event.target.value)}>
+          <option value="">Select {label.toLowerCase()}</option>
+          {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+        </select></label>;
+      switch (editSection) {
+        case 'journey':
+          return input('serviceStartDate', 'Service start date', 'date');
+        case 'information':
+          return <>
+            {input('name', 'Property name')}
+            {select('propertyType', 'Property type', [['COMMERCIAL', 'Commercial'], ['RESIDENTIAL', 'Residential']])}
+            {select('segment', 'Segment', [['MULTIFAMILY', 'Multifamily'], ['HOA', 'HOA'], ['HOTEL', 'Hotel'], ['SINGLE_FAMILY', 'Single family']])}
+            {select('leadSource', 'Lead source', [['ROUTE', 'Route'], ['REFERRAL', 'Referral']])}
+            {input('managementCompanyName', 'Management company')}
+            {input('serviceStartDate', 'Service start date', 'date')}
+            {input('maintenanceChiefInfo', 'Maintenance contact information')}
+          </>;
+        case 'address':
+          return <>
+            {input('addressLine1', 'Address')}
+            {input('city', 'City')}
+            {input('county', 'County')}
+            {input('state', 'State')}
+            {input('zipCode', 'ZIP code')}
+          </>;
+        case 'sharepoint':
+          return input('sharepointFolderUrl', 'SharePoint folder URL', 'url');
+        case 'contacts':
+          return <>
+            <div className="form-section-title form-field-wide">
+              <div>
+                <h3>Contacts</h3>
+                <p>Edit existing contacts or add a new one.</p>
+              </div>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={addEditContact}
+              >
+                + Add contact
+              </button>
+            </div>
+
+            <div className="contacts-editor form-field-wide">
+              {editContacts.map((contact, index) => (
+                <div
+                  className="contact-editor"
+                  key={contact.contactId ?? `new-${index}`}
+                >
+                  <div className="contact-editor-header">
+                    <strong>Contact {index + 1}</strong>
+                    {editContacts.length > 1 && (
+                      <button
+                        className="delete-button"
+                        type="button"
+                        onClick={() => removeEditContact(index)}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="form-grid contact-fields">
+                    <div className="form-field">
+                      <label htmlFor={`property-contact-role-${index}`}>Role *</label>
+                      <select
+                        id={`property-contact-role-${index}`}
+                        value={contact.role}
+                        onChange={(event) =>
+                          updateEditContact(index, 'role', event.target.value)
+                        }
+                      >
+                        <option value="">Select role</option>
+                        <option value="PROPERTY_MANAGER">Property Manager</option>
+                        <option value="REGIONAL_MANAGER">Regional Manager</option>
+                        <option value="MAINTENANCE_CHIEF">Maintenance Chief</option>
+                        <option value="OTHER">Other</option>
+                      </select>
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor={`property-contact-email-${index}`}>Email *</label>
+                      <input
+                        id={`property-contact-email-${index}`}
+                        type="email"
+                        value={contact.email}
+                        onChange={(event) =>
+                          updateEditContact(index, 'email', event.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor={`property-contact-first-name-${index}`}>First name (optional)</label>
+                      <input
+                        id={`property-contact-first-name-${index}`}
+                        value={contact.firstName}
+                        onChange={(event) =>
+                          updateEditContact(index, 'firstName', event.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor={`property-contact-last-name-${index}`}>Last name (optional)</label>
+                      <input
+                        id={`property-contact-last-name-${index}`}
+                        value={contact.lastName}
+                        onChange={(event) =>
+                          updateEditContact(index, 'lastName', event.target.value)
+                        }
+                      />
+                    </div>
+
+                    <div className="form-field">
+                      <label htmlFor={`property-contact-phone-${index}`}>Phone (optional)</label>
+                      <input
+                        id={`property-contact-phone-${index}`}
+                        type="tel"
+                        value={contact.phone}
+                        onChange={(event) =>
+                          updateEditContact(index, 'phone', event.target.value)
+                        }
+                      />
+                    </div>
+
+                    <label className="primary-contact-check">
+                      <input
+                          type="radio"
+                          name="primary-property-contact"
+                        checked={contact.isPrimary}
+                        onChange={() =>
+                          updateEditContact(index, 'isPrimary', true)
+                        }
+                      />
+                      Primary contact
+                    </label>
+                  </div>
+                </div>
+              ))}
+
+              {!editContacts.some(
+                (contact) => contact.role === 'PROPERTY_MANAGER',
+              ) && (
+                <span className="field-error">
+                  Add at least one Property Manager.
+                </span>
+              )}
+              {new Set(editContactEmails).size !==
+                editContactEmails.length && (
+                <span className="field-error">
+                  Contact email addresses cannot be repeated.
+                </span>
+              )}
+            </div>
+          </>;
+        case 'waterBodies':
+          return <WaterBodiesEditor
+            bodies={editWaterBodies}
+            idPrefix="edit-water-body"
+            onAdd={() => addWaterBody('edit')}
+            onUpdate={(index, field, value) => updateWaterBody('edit', index, field, value)}
+            onRemove={(index) => removeWaterBody('edit', index)}
+            onFilesSelected={(index, files) => selectWaterBodyPhotos('edit', index, files)}
+          />;
+        default:
+          return null;
+      }
+    }
+
+    const cardEditor = editSection && editForm ? {
+      section: editSection,
+      content: <form ref={propertyEditorRef} className="property-card-editor" onSubmit={event => { event.preventDefault(); void saveProperty(); }}>
+        <fieldset className="form-grid" disabled={saving}>{propertyCardFields()}</fieldset>
+        {propertyEditError && <p role="alert" className="field-error">{propertyEditError}</p>}
+        <div className="property-card-editor-actions">
+          <button type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
+          <button type="submit" className="primary-button" disabled={saving
+            || (editSection === 'information' && !editForm.name.trim())
+            || (editSection === 'contacts' && !editContactsAreValid)
+            || (editSection === 'waterBodies' && !editWaterBodiesAreValid)
+            || (editSection === 'sharepoint' && !isValidHttpUrl(editForm.sharepointFolderUrl))}>{saving ? 'Saving?' : 'Save changes'}</button>
+        </div>
+      </form>,
+    } : null;
+
     return (
       <div className="page app-page property-workspace">
         {renderAppSidebar()}
@@ -2803,8 +2918,7 @@ function App() {
               null,
             );
 
-            setIsEditing(false);
-            setEditForm(null);
+            cancelEditing();
           }}
         >
           <WorkspaceIcon name="arrow-left" />Properties
@@ -2822,7 +2936,7 @@ function App() {
               <span className={`lifecycle-badge lifecycle-${selectedProperty.lifecycleStatus === 'INACTIVE' ? 'inactive' : isClient ? 'client' : 'lead'}`}>{selectedProperty.lifecycleStatus === 'INACTIVE' ? 'Inactive' : isClient ? 'Client' : 'Lead'}</span>
               {selectedProperty.serviceStartDate && <small className="property-service-since"><WorkspaceIcon name="calendar" />Service since {serviceStartLabel}</small>}
             </div>
-            {!isEditing && <details className="property-more-menu"><summary aria-label="Property actions"><WorkspaceIcon name="more" /></summary><div><button className="danger-button" onClick={moveSelectedPropertyToTrash} disabled={saving}><WorkspaceIcon name="trash" />Delete Property</button></div></details>}
+            {!editSection && <details className="property-more-menu"><summary aria-label="Property actions"><WorkspaceIcon name="more" /></summary><div><button className="danger-button" onClick={moveSelectedPropertyToTrash} disabled={saving}><WorkspaceIcon name="trash" />Delete Property</button></div></details>}
           </div>
         </header>
 
@@ -2833,467 +2947,12 @@ function App() {
         </nav>
 
         {propertyTab === 'overview' && <section className="property-command-center" aria-label="Property journey">
-          <div className="property-command-heading"><h2><WorkspaceIcon name="layers" />Property Journey</h2></div>
+          <div className="property-command-heading"><h2><WorkspaceIcon name="layers" />Property Journey</h2>{editSection !== 'journey' && <PropertyCardEditButton label="Edit property journey" disabled={Boolean(editSection)} onClick={() => startEditing('journey')} />}</div>
           <div className="property-processes"><div className="process-track">{journey.map((stage, index) => <span className={stage.complete ? 'process-complete' : index === currentStage ? 'process-current' : ''} aria-current={index === currentStage ? 'step' : undefined} key={stage.label}>{stage.complete && <WorkspaceIcon name="check" />}{stage.label}{stage.date && <small>{stage.date}</small>}</span>)}</div></div>
+          {cardEditor?.section === 'journey' && cardEditor.content}
         </section>}
 
-        {(propertyTab === 'overview' || propertyTab === 'commercial') && (propertyTab === 'overview' && isEditing &&
-        editForm ? (
-          <section className="edit-panel property-overview-card">
-            <div className="edit-panel-header">
-              <div>
-                <h2>
-                  Property information
-                </h2>
-
-                <p>
-                  Edit the general details in one place.
-                </p>
-              </div>
-
-              <div className="edit-actions">
-                <button
-                  className="secondary-button"
-                  onClick={
-                    cancelEditing
-                  }
-                  disabled={saving}
-                >
-                  Cancel
-                </button>
-
-                <button
-                  className="primary-button"
-                  onClick={
-                    saveProperty
-                  }
-                  disabled={
-                    saving ||
-                    !editContactsAreValid ||
-                    !editWaterBodiesAreValid
-                  }
-                >
-                  {saving
-                    ? 'Saving...'
-                    : 'Save Changes'}
-                </button>
-              </div>
-            </div>
-
-            <div className="form-grid">
-              <div className="form-field form-field-wide">
-                <label>
-                  Property Name
-                </label>
-
-                <input
-                  value={
-                    editForm.name
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'name',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  Property Type
-                </label>
-
-                <select
-                  value={
-                    editForm.propertyType
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'propertyType',
-                      event.target
-                        .value,
-                    )
-                  }
-                >
-                  <option value="">
-                    Select type
-                  </option>
-
-                  <option value="COMMERCIAL">
-                    Commercial
-                  </option>
-
-                  <option value="RESIDENTIAL">
-                    Residential
-                  </option>
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label>
-                  Segment
-                </label>
-
-                <select
-                  value={
-                    editForm.segment
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'segment',
-                      event.target
-                        .value,
-                    )
-                  }
-                >
-                  <option value="">
-                    Select segment
-                  </option>
-
-                  <option value="MULTIFAMILY">
-                    Multifamily
-                  </option>
-
-                  <option value="HOA">
-                    HOA
-                  </option>
-
-                  <option value="HOTEL">
-                    Hotel
-                  </option>
-
-                  <option value="SINGLE_FAMILY">
-                    Single Family
-                  </option>
-                </select>
-              </div>
-
-              <div className="form-field">
-                <label>
-                  Management Company
-                </label>
-
-                <input
-                  value={editForm.managementCompanyName}
-                  onChange={(event) =>
-                    updateField(
-                      'managementCompanyName',
-                      event.target.value,
-                    )
-                  }
-                  placeholder="Example: ABC Property Management"
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="property-service-start-date">Service Start</label>
-                <input id="property-service-start-date" aria-label="Service start date" type="date" value={editForm.serviceStartDate} disabled={saving} onChange={event => updateField('serviceStartDate', event.target.value)} />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  Lead Source
-                </label>
-
-                <select
-                  value={
-                    editForm.leadSource
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'leadSource',
-                      event.target
-                        .value,
-                    )
-                  }
-                >
-                  <option value="">
-                    Select source
-                  </option>
-
-                  <option value="ROUTE">
-                    Route
-                  </option>
-
-                  <option value="REFERRAL">
-                    Referral
-                  </option>
-                </select>
-              </div>
-
-              <div className="form-field form-field-wide">
-                <label>
-                  Address
-                </label>
-
-                <input
-                  value={
-                    editForm.addressLine1
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'addressLine1',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  City
-                </label>
-
-                <input
-                  value={
-                    editForm.city
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'city',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  County
-                </label>
-
-                <input
-                  value={
-                    editForm.county
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'county',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  State
-                </label>
-
-                <input
-                  value={
-                    editForm.state
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'state',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field">
-                <label>
-                  ZIP Code
-                </label>
-
-                <input
-                  value={
-                    editForm.zipCode
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'zipCode',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-field form-field-wide">
-                <label>
-                  SharePoint Folder URL
-                </label>
-
-                <input
-                  value={
-                    editForm.sharepointFolderUrl
-                  }
-                  onChange={(
-                    event,
-                  ) =>
-                    updateField(
-                      'sharepointFolderUrl',
-                      event.target
-                        .value,
-                    )
-                  }
-                />
-              </div>
-
-              <div className="form-section-title form-field-wide">
-                <div>
-                  <h3>Contacts</h3>
-                  <p>Edit existing contacts or add a new one.</p>
-                </div>
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={addEditContact}
-                >
-                  + Add contact
-                </button>
-              </div>
-
-              <div className="contacts-editor form-field-wide">
-                {editContacts.map((contact, index) => (
-                  <div
-                    className="contact-editor"
-                    key={contact.contactId ?? `new-${index}`}
-                  >
-                    <div className="contact-editor-header">
-                      <strong>Contact {index + 1}</strong>
-                      {editContacts.length > 1 && (
-                        <button
-                          className="delete-button"
-                          type="button"
-                          onClick={() => removeEditContact(index)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="form-grid contact-fields">
-                      <div className="form-field">
-                        <label>Role *</label>
-                        <select
-                          value={contact.role}
-                          onChange={(event) =>
-                            updateEditContact(index, 'role', event.target.value)
-                          }
-                        >
-                          <option value="">Select role</option>
-                          <option value="PROPERTY_MANAGER">Property Manager</option>
-                          <option value="REGIONAL_MANAGER">Regional Manager</option>
-                          <option value="MAINTENANCE_CHIEF">Maintenance Chief</option>
-                          <option value="OTHER">Other</option>
-                        </select>
-                      </div>
-
-                      <div className="form-field">
-                        <label>Email *</label>
-                        <input
-                          type="email"
-                          value={contact.email}
-                          onChange={(event) =>
-                            updateEditContact(index, 'email', event.target.value)
-                          }
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label>First Name (optional)</label>
-                        <input
-                          value={contact.firstName}
-                          onChange={(event) =>
-                            updateEditContact(index, 'firstName', event.target.value)
-                          }
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label>Last Name (optional)</label>
-                        <input
-                          value={contact.lastName}
-                          onChange={(event) =>
-                            updateEditContact(index, 'lastName', event.target.value)
-                          }
-                        />
-                      </div>
-
-                      <div className="form-field">
-                        <label>Phone (optional)</label>
-                        <input
-                          type="tel"
-                          value={contact.phone}
-                          onChange={(event) =>
-                            updateEditContact(index, 'phone', event.target.value)
-                          }
-                        />
-                      </div>
-
-                      <label className="primary-contact-check">
-                        <input
-                          type="checkbox"
-                          checked={contact.isPrimary}
-                          onChange={() =>
-                            updateEditContact(index, 'isPrimary', true)
-                          }
-                        />
-                        Primary contact
-                      </label>
-                    </div>
-                  </div>
-                ))}
-
-                {!editContacts.some(
-                  (contact) => contact.role === 'PROPERTY_MANAGER',
-                ) && (
-                  <span className="field-error">
-                    Add at least one Property Manager.
-                  </span>
-                )}
-                {new Set(editContactEmails).size !==
-                  editContactEmails.length && (
-                  <span className="field-error">
-                    Contact email addresses cannot be repeated.
-                  </span>
-                )}
-              </div>
-
-              <WaterBodiesEditor
-                bodies={editWaterBodies}
-                idPrefix="edit-water-body"
-                onAdd={() => addWaterBody('edit')}
-                onUpdate={(index, field, value) =>
-                  updateWaterBody('edit', index, field, value)
-                }
-                onRemove={(index) => removeWaterBody('edit', index)}
-                onFilesSelected={(index, files) =>
-                  selectWaterBodyPhotos('edit', index, files)
-                }
-              />
-
-            </div>
-          </section>
-        ) : (
+        {(propertyTab === 'overview' || propertyTab === 'commercial') && (
           <div className="property-grid">
             {propertyTab === 'overview' && (
               <CommercialPropertyOverview
@@ -3302,6 +2961,7 @@ function App() {
                 serviceStart={serviceStartLabel}
                 defaultSku={propertySku(selectedProperty.id)}
                 formatLabel={formatLabel}
+                editor={cardEditor}
                 onEdit={startEditing}
                 onSaveSku={(sku) => savePropertySku(selectedProperty.id, sku)}
                 onRetrySharePoint={() => void retrySharePointFolder()}
@@ -3674,7 +3334,7 @@ function App() {
               )}
             </section>
           </div>
-        ))}
+        )}
 
         {propertyTab === 'estimates' && (
           <section className="detail-card property-tab-panel qb-estimates-panel">
