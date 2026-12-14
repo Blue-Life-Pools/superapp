@@ -12,7 +12,6 @@ import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
 import { OpportunityComments } from './OpportunityComments';
 import { OpportunityEstimateEmails, type EstimateEmailProperty } from './OpportunityEstimateEmails';
-import { XimeOpportunityUpdates } from './XimeOpportunityUpdates';
 import { opportunityDurationLabel, currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityHasInvoice, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
 import './OpportunitiesPage.css';
 
@@ -21,12 +20,11 @@ const emptyFilters: Filters = { search: '', status: '', property: '', category: 
 type Result = { items: Opportunity[]; total: number; page: number; limit: number; stats: { all: number; pending: number; accepted: number; converted: number }; facets: { statuses: string[]; properties: string[]; categories: string[]; contractors: string[]; contractorOptions?: string[]; technicians: string[]; hasUnspecifiedStatus: boolean } };
 const initialResult: Result = { items: [], total: 0, page: 1, limit: 25, stats: { all: 0, pending: 0, accepted: 0, converted: 0 }, facets: { statuses: [], properties: [], categories: [], contractors: [], technicians: [], hasUnspecifiedStatus: false } };
 const columnsKey = 'bluelife-opportunity-columns-v1';
-const allOpportunityTabs = [
+const opportunityTabs = [
   { id: 'records', label: 'Opportunities' },
   { id: 'estimate-emails', label: 'Estimate Emails' },
-  { id: 'xime-updates', label: 'Updates' },
 ] as const;
-type OpportunityTab = (typeof allOpportunityTabs)[number]['id'];
+type OpportunityTab = (typeof opportunityTabs)[number]['id'];
 const propertyNameKey = (name: string) => name.trim().toLowerCase();
 function uniquePropertyNames(names: string[]) {
   const byName = new Map<string, string>();
@@ -45,6 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw new Error(typeof data.message === 'string' ? data.message : 'Could not complete this action.');
   return data as T;
 }
+export { request as opportunityRequest };
 export function InvoicingPage({ sidebar, canRecord, properties, onBack, onRecorded }: {
   sidebar: ReactNode; canRecord: boolean; properties: string[]; onBack?: () => void; onRecorded?: () => void;
 }) {
@@ -59,17 +58,16 @@ export function InvoicingPage({ sidebar, canRecord, properties, onBack, onRecord
   </div>;
 }
 
-export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoading, directoryLoadFailed, canEdit, canDelete }: {
+export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoading, directoryLoadFailed, canEdit, canDelete, initialOpportunityId }: {
   sidebar: ReactNode;
   directoryProperties: EstimateEmailProperty[];
   directoryLoading: boolean;
   directoryLoadFailed: boolean;
   canEdit: boolean;
   canDelete: boolean;
+  initialOpportunityId?: string;
 }) {
   const [activeTab, setActiveTab] = useState<OpportunityTab>('records');
-  const [ximeUpdatesEnabled, setXimeUpdatesEnabled] = useState(false);
-  const opportunityTabs = ximeUpdatesEnabled ? allOpportunityTabs : allOpportunityTabs.slice(0, 2);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const properties = directoryProperties.map(property => property.name);
   const [data, setData] = useState(initialResult), [filters, setFilters] = useState(emptyFilters), [page, setPage] = useState(1), [limit, setLimit] = useState(25);
@@ -90,13 +88,6 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
   const mapQueryString = new URLSearchParams(Object.entries(filters).filter(([key, value]) => value && key !== 'sort' && key !== 'direction')).toString();
   useEffect(() => {
     const controller = new AbortController();
-    void request<{ enabled: boolean }>('/xime-updates/access', { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setXimeUpdatesEnabled(result.enabled === true); })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setLoading(true); setError('');
       void request<Result>(`?${queryString}`, { signal: controller.signal }).then(setData).catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -104,6 +95,18 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [queryString, version]);
   useEffect(() => { if (canEdit) void request<typeof integration>('/integration').then(setIntegration).catch(() => undefined); }, [canEdit, version]);
+  useEffect(() => {
+    if (!initialOpportunityId) return;
+    const controller = new AbortController();
+    void request<Opportunity>(`/${encodeURIComponent(initialOpportunityId)}`, { signal: controller.signal })
+      .then(item => {
+        if (controller.signal.aborted) return;
+        setEditing(item);
+        setViewOnly(true);
+      })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [initialOpportunityId]);
   useEffect(() => {
     const controller = new AbortController();
     setCatalogError('');
@@ -214,8 +217,7 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
     <header className="area-page-header opportunities-header opportunities-main-header">
       <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>{activeTab === 'records'
         ? 'Estimates, approvals, repairs and invoicing in one shared workspace.'
-        : activeTab === 'estimate-emails' ? 'Find estimate email addresses and comments by property.'
-          : 'Review changes to estimate approver email addresses.'}</p></div>
+        : 'Find estimate email addresses and comments by property.'}</p></div>
       <div className="opportunities-header-actions" hidden={activeTab !== 'records'}>
         <OpportunityEstimateAlerts request={request} onOpenOpportunity={id => void openMapOpportunity(id)} />
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoice</button>
@@ -276,11 +278,5 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
     <div id="opportunities-panel-estimate-emails" role="tabpanel" aria-labelledby="opportunities-tab-estimate-emails" tabIndex={0} hidden={activeTab !== 'estimate-emails'}>
       <OpportunityEstimateEmails properties={directoryProperties} loading={directoryLoading} loadFailed={directoryLoadFailed} active={activeTab === 'estimate-emails'} canEdit={canEdit} />
     </div>
-    {ximeUpdatesEnabled && <div id="opportunities-panel-xime-updates" role="tabpanel" aria-labelledby="opportunities-tab-xime-updates" tabIndex={0} hidden={activeTab !== 'xime-updates'}>
-      <XimeOpportunityUpdates active={activeTab === 'xime-updates'} request={request} onOpenOpportunity={id => {
-        setActiveTab('records');
-        void openMapOpportunity(id);
-      }} />
-    </div>}
   </div>;
 }

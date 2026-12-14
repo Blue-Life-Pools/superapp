@@ -14,7 +14,8 @@ import { GasolinePage } from './GasolinePage';
 import { LoginPage, type AppSession } from './LoginPage';
 import { ComplaintsPage } from './ComplaintsPage';
 import { QualityInspectionsPage } from './QualityInspectionsPage';
-import { InvoicingPage, OpportunitiesPage } from './OpportunitiesPage';
+import { InvoicingPage, OpportunitiesPage, opportunityRequest } from './OpportunitiesPage';
+import { XimeUpdatesPage } from './XimeOpportunityUpdates';
 import { QualityFindingPhotos } from './QualityFindingPhotos';
 import './App.css';
 import './PropertyHistoryPage.css';
@@ -30,7 +31,7 @@ import './CommercialPropertyOverview.css';
 import './WorkspaceSidebar.css';
 import './ChemicalsWorkspace.css';
 
-type AppArea = 'home' | 'commercial' | 'opportunities' | 'invoicing' | 'chemicals' | 'health' | 'reports' | 'gasoline' | 'complaints' | 'quality';
+type AppArea = 'home' | 'commercial' | 'opportunities' | 'invoicing' | 'chemicals' | 'health' | 'reports' | 'updates' | 'gasoline' | 'complaints' | 'quality';
 type PropertyTab = 'overview' | 'commercial' | 'estimates' | 'contracts' | 'quality';
 const invoicingRoles = new Set(['CHEMICALS', 'COMMERCIAL', 'REPORTS', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN']);
 
@@ -683,9 +684,12 @@ async function uploadWaterBodyPhotoFiles(
 function App() {
   const [sharedChemicalAccess] = useState(hasSharedChemicalAccess);
   const [appSession, setAppSession] = useState<AppSession | null>(null);
+  const [updatesSession, setUpdatesSession] = useState<AppSession | null>(null);
+  const canAccessUpdates = appSession !== null && updatesSession === appSession;
   const canAccessInvoicing = invoicingRoles.has(appSession?.user.role ?? '');
   const [authLoading, setAuthLoading] = useState(!sharedChemicalAccess);
   const [activeArea, setActiveArea] = useState<AppArea>(initialAppArea);
+  const [initialOpportunityId, setInitialOpportunityId] = useState<string>();
   const [healthUnassignedOnly, setHealthUnassignedOnly] = useState(false);
   const [reportsUnassignedOnly, setReportsUnassignedOnly] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -721,6 +725,17 @@ function App() {
 
     void restoreSession();
   }, [sharedChemicalAccess]);
+
+  useEffect(() => {
+    if (!appSession) return;
+    const controller = new AbortController();
+    void opportunityRequest<{ enabled: boolean }>('/xime-updates/access', { signal: controller.signal })
+      .then(({ enabled }) => {
+        if (!controller.signal.aborted && enabled) setUpdatesSession(appSession);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [appSession]);
 
   useEffect(() => {
     document.body.classList.toggle('sidebar-collapsed', sidebarCollapsed);
@@ -2408,13 +2423,14 @@ function App() {
     }
   }
 
-  function navigateToArea(area: AppArea, options?: { healthUnassignedOnly?: boolean; reportsUnassignedOnly?: boolean }) {
+  function navigateToArea(area: AppArea, options?: { healthUnassignedOnly?: boolean; reportsUnassignedOnly?: boolean; opportunityId?: string }) {
     const isNathalia = appSession?.user.name?.toLowerCase().includes('nathalia') || appSession?.user.email?.toLowerCase().includes('nathalia');
     const role = appSession?.user.role;
     if (area === 'invoicing' && !canAccessInvoicing) area = 'home';
+    if (area === 'updates' && !canAccessUpdates) area = 'home';
     if (isNathalia && !['home', 'reports', 'gasoline', 'quality', 'invoicing'].includes(area) &&
       !(role === 'REPORTS' && area === 'opportunities')) area = 'home';
-    if (!sharedChemicalAccess && area !== 'home' && area !== 'invoicing' && !(area === 'gasoline' && appSession)) {
+    if (!sharedChemicalAccess && area !== 'home' && area !== 'invoicing' && area !== 'updates' && !(area === 'gasoline' && appSession)) {
       const assignedArea = role?.toLowerCase();
       const sharedAreas: AppArea[] = role === 'QUALITY'
         ? ['home', 'quality']
@@ -2430,6 +2446,7 @@ function App() {
       if (!['SUPER_ADMIN', 'OPERATIONS_DIRECTOR'].includes(role || '') && !sharedAreas.includes(area) && area !== assignedArea && !(role === 'COMMERCIAL' && area === 'opportunities')) area = 'home';
     }
     setActiveArea(area);
+    setInitialOpportunityId(area === 'opportunities' ? options?.opportunityId : undefined);
     setHealthUnassignedOnly(area === 'health' && Boolean(options?.healthUnassignedOnly));
     setReportsUnassignedOnly(area === 'reports' && Boolean(options?.reportsUnassignedOnly));
     setSelectedProperty(null);
@@ -2446,6 +2463,7 @@ function App() {
       { id: 'chemicals', label: 'Chemicals' },
       { id: 'health', label: 'Health Dept.' },
       { id: 'reports', label: 'Reports' },
+      { id: 'updates', label: 'Updates' },
       { id: 'gasoline', label: 'Gasoline' },
       { id: 'complaints', label: 'Calls' },
       { id: 'quality', label: 'Quality' },
@@ -2455,6 +2473,7 @@ function App() {
     const isNathalia = appSession?.user.name?.toLowerCase().includes('nathalia') || appSession?.user.email?.toLowerCase().includes('nathalia');
     const areas = allAreas.filter(({ id }) => {
       if (id === 'invoicing') return canAccessInvoicing;
+      if (id === 'updates') return canAccessUpdates;
       if (role === 'SUPER_ADMIN' || role === 'OPERATIONS_DIRECTOR') return true;
       if (id === 'home' || id === 'gasoline') return true;
       if (role === 'QUALITY') return id === 'quality';
@@ -2490,7 +2509,7 @@ function App() {
                 if (window.matchMedia('(max-width: 800px)').matches) setSidebarCollapsed(true);
               }}
             >
-              <span aria-hidden="true"><WorkspaceIcon name={area.id === 'commercial' ? 'chart' : area.id === 'invoicing' ? 'contract' : area.id} /></span>
+              <span aria-hidden="true"><WorkspaceIcon name={area.id === 'commercial' ? 'chart' : area.id === 'invoicing' ? 'contract' : area.id === 'updates' ? 'bell' : area.id} /></span>
               {area.label}
             </button>
           ))}
@@ -2515,6 +2534,7 @@ function App() {
     await fetch(`${API_URL}/auth/logout`, { method: 'POST' }).catch(() => undefined);
     setAppToken('');
     setAppSession(null);
+    setInitialOpportunityId(undefined);
     setActiveArea('home');
     setProperties([]);
     setDeletedProperties([]);
@@ -2677,7 +2697,10 @@ function App() {
   }
   if (activeArea === 'complaints') return <ComplaintsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name }))} />;
   if (activeArea === 'quality') return <QualityInspectionsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name, waterBodies: property.waterBodies }))} isSuperAdmin={appSession?.user.role === 'SUPER_ADMIN' || appSession?.user.role === 'OPERATIONS_DIRECTOR'} />;
+  if (activeArea === 'updates' && canAccessUpdates) return <XimeUpdatesPage sidebar={renderAppSidebar()}
+    onOpenOpportunity={opportunityId => navigateToArea('opportunities', { opportunityId })} />;
   if (activeArea === 'opportunities') return <OpportunitiesPage sidebar={renderAppSidebar()}
+    initialOpportunityId={initialOpportunityId}
     directoryProperties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE')}
     directoryLoading={propertiesLoading} directoryLoadFailed={propertiesLoadFailed}
     canEdit={['REPORTS', 'COMMERCIAL', 'HEALTH', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}

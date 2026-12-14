@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { opportunityRequest as request } from './OpportunitiesPage';
 import { SearchField } from './SearchField';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import './XimeOpportunityUpdates.css';
@@ -23,11 +24,19 @@ const localDate = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short',
 });
 
-export function XimeOpportunityUpdates({ active, request, onOpenOpportunity }: {
-  active: boolean;
-  request: <T>(path: string, init?: RequestInit) => Promise<T>;
+export function XimeUpdatesPage({ sidebar, onOpenOpportunity }: {
+  sidebar: ReactNode;
   onOpenOpportunity: (id: string) => void;
 }) {
+  return <div className="page app-page opportunities-page">{sidebar}
+    <header className="area-page-header opportunities-header">
+      <div><span className="area-eyebrow">ESTIMATE APPROVALS</span><h1>Updates</h1><p>Review changes to estimate approver email addresses.</p></div>
+    </header>
+    <XimeOpportunityUpdates onOpenOpportunity={onOpenOpportunity} />
+  </div>;
+}
+
+function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id: string) => void }) {
   const [status, setStatus] = useState<Status>('pending');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -39,7 +48,6 @@ export function XimeOpportunityUpdates({ active, request, onOpenOpportunity }: {
   const query = new URLSearchParams({ status, search: search.trim(), page: String(page) }).toString();
 
   useEffect(() => {
-    if (!active) return;
     const controller = new AbortController();
     setLoading(true);
     setError('');
@@ -50,7 +58,7 @@ export function XimeOpportunityUpdates({ active, request, onOpenOpportunity }: {
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }, 140);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [active, query, request, version]);
+  }, [query, version]);
 
   async function toggleReview(item: Update) {
     if (busy || loading) return;
