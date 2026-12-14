@@ -4,39 +4,56 @@ import { SearchField } from './SearchField';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import './XimeOpportunityUpdates.css';
 
-type Update = {
+type UpdateBase = {
   id: string;
-  opportunityId: string;
   propertyName: string;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+type Update = UpdateBase & ({
+  opportunityId: string;
   estimateNumber: string | null;
   previousEmails: string;
   newEmail: string;
   newName: string | null;
-  reviewedAt: string | null;
-  createdAt: string;
-  opportunity: { deletedAt: string | null };
-};
+  opportunity?: { deletedAt: string | null };
+} | {
+  activityId: string;
+  propertyId: string;
+  proposalName: string | null;
+});
 
 type Result = { items: Update[]; total: number; page: number; pageSize: number; pending: number };
 type Status = 'pending' | 'reviewed';
+const updateViews = [
+  ['proposals', 'Proposal approvals'],
+  ['mismatches', 'Email mismatches'],
+  ['history', 'Email change history'],
+] as const;
+type UpdateKind = (typeof updateViews)[number][0];
 const endpoint = '/xime-updates';
 const localDate = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Bogota', dateStyle: 'medium', timeStyle: 'short',
 });
 
-export function XimeUpdatesPage({ sidebar, onOpenOpportunity }: {
+export function XimeUpdatesPage({ sidebar, onOpenOpportunity, onOpenProposal }: {
   sidebar: ReactNode;
   onOpenOpportunity: (id: string) => void;
+  onOpenProposal: (propertyId: string, activityId: string) => void;
 }) {
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header">
-      <div><span className="area-eyebrow">ESTIMATE APPROVALS</span><h1>Updates</h1><p>Review changes to estimate approver email addresses.</p></div>
+      <div><h1>Updates</h1><p>Review Commercial proposal approvals and estimate approver email discrepancies.</p></div>
     </header>
-    <XimeOpportunityUpdates onOpenOpportunity={onOpenOpportunity} />
+    <XimeOpportunityUpdates onOpenOpportunity={onOpenOpportunity} onOpenProposal={onOpenProposal} />
   </div>;
 }
 
-function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id: string) => void }) {
+function XimeOpportunityUpdates({ onOpenOpportunity, onOpenProposal }: {
+  onOpenOpportunity: (id: string) => void;
+  onOpenProposal: (propertyId: string, activityId: string) => void;
+}) {
+  const [kind, setKind] = useState<UpdateKind>('proposals');
   const [status, setStatus] = useState<Status>('pending');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -45,7 +62,7 @@ function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id:
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const query = new URLSearchParams({ status, search: search.trim(), page: String(page) }).toString();
+  const query = new URLSearchParams({ kind, status, search: search.trim(), page: String(page) }).toString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,7 +82,8 @@ function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id:
     setBusy(true);
     setError('');
     try {
-      await request(`${endpoint}/${encodeURIComponent(item.id)}/review`, {
+      const id = encodeURIComponent(item.id);
+      await request(kind === 'history' ? `${endpoint}/${id}/review` : `${endpoint}/review/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reviewed: !item.reviewedAt }),
@@ -84,8 +102,19 @@ function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id:
   }
 
   return <div className="xime-updates">
+    <div className="xime-updates-filters xime-updates-views" role="group" aria-label="Update type">
+      {updateViews.map(([value, label]) => <button key={value} type="button" className="opportunities-button opportunities-button-secondary"
+        disabled={busy} aria-pressed={kind === value} onClick={() => {
+          if (kind === value) return;
+          setResult(null);
+          setKind(value);
+          setStatus('pending');
+          setSearch('');
+          setPage(1);
+        }}>{label}</button>)}
+    </div>
     <div className="xime-updates-toolbar">
-      <SearchField aria-label="Search updates by property, estimate, or email" placeholder="Search property, estimate, or email" value={search} onChange={event => {
+      <SearchField aria-label="Search updates" placeholder={kind === 'proposals' ? 'Search property or proposal' : 'Search property, estimate, or email'} value={search} onChange={event => {
         setSearch(event.target.value);
         setPage(1);
       }} />
@@ -99,20 +128,27 @@ function XimeOpportunityUpdates({ onOpenOpportunity }: { onOpenOpportunity: (id:
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}<button type="button" onClick={() => setVersion(value => value + 1)}>Retry</button></p>}
     <div className="opportunities-table-wrap" aria-busy={loading}>
       <table className="opportunities-table xime-updates-table">
-        <thead><tr><th scope="col">Property and estimate</th><th scope="col">Previous email</th><th scope="col">Approved By email</th><th scope="col">Change date</th><th scope="col">Review</th></tr></thead>
+        <thead><tr><th scope="col">{kind === 'proposals' ? 'Property and proposal' : 'Property and estimate'}</th>
+          {kind !== 'proposals' && <><th scope="col">{kind === 'history' ? 'Previous email' : 'Estimate Emails'}</th><th scope="col">Approved By email</th></>}
+          <th scope="col">{kind === 'history' ? 'Change date' : kind === 'proposals' ? 'Approved on' : 'Opportunity date'}</th><th scope="col">Review</th></tr></thead>
         <tbody>
           {result?.items.map(item => <tr key={item.id}>
-            <td>{item.opportunity.deletedAt ? <strong>{item.propertyName}</strong>
-              : <button type="button" className="opportunity-text-button opportunity-property-name" onClick={() => onOpenOpportunity(item.opportunityId)}>{item.propertyName}</button>}
-              {item.estimateNumber && <small>Estimate #{item.estimateNumber}</small>}</td>
-            <td className="xime-previous-emails">{item.previousEmails}</td>
-            <td><strong>{item.newEmail}</strong>{item.newName && <small>{item.newName}</small>}</td>
+            {'activityId' in item ? <td>
+              <button type="button" className="opportunity-text-button opportunity-property-name" onClick={() => onOpenProposal(item.propertyId, item.activityId)}>{item.propertyName}</button>
+              {item.proposalName && <small>{item.proposalName}</small>}
+            </td> : <>
+              <td>{item.opportunity?.deletedAt ? <strong>{item.propertyName}</strong>
+                : <button type="button" className="opportunity-text-button opportunity-property-name" onClick={() => onOpenOpportunity(item.opportunityId)}>{item.propertyName}</button>}
+                {item.estimateNumber && <small>Estimate #{item.estimateNumber}</small>}</td>
+              <td className="xime-previous-emails">{item.previousEmails || 'No email on file'}</td>
+              <td><strong>{item.newEmail}</strong>{item.newName && <small>{item.newName}</small>}</td>
+            </>}
             <td>{localDate.format(new Date(item.createdAt))}</td>
             <td><button type="button" className="opportunities-button opportunities-button-secondary" disabled={busy || loading} onClick={() => void toggleReview(item)}>
               <WorkspaceIcon name={item.reviewedAt ? 'refresh' : 'check'} />{item.reviewedAt ? 'Reopen' : 'Mark reviewed'}
             </button></td>
           </tr>)}
-          {!result?.items.length && <tr><td className="opportunities-empty" colSpan={5}>{loading ? 'Loading updates…' : error ? 'Could not load updates.' : 'No updates in this view.'}</td></tr>}
+          {!result?.items.length && <tr><td className="opportunities-empty" colSpan={kind === 'proposals' ? 3 : 5}>{loading ? 'Loading updates…' : error ? 'Could not load updates.' : 'No updates in this view.'}</td></tr>}
         </tbody>
       </table>
     </div>

@@ -6,6 +6,7 @@
   gap: 8px;
 }
 .xime-updates-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.xime-updates-views { margin-bottom: 14px; }
 .xime-updates-toolbar > .workspace-search { width: min(380px, 100%); }
 .xime-updates-filters [aria-pressed='true'] { border-color: #aac8f7; background: #f4f8ff; color: #0c4ca1; }
 .xime-updates-filters button > span { font-variant-numeric: tabular-nums; }

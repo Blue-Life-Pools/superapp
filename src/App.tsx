@@ -2698,7 +2698,11 @@ function App() {
   if (activeArea === 'complaints') return <ComplaintsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name }))} />;
   if (activeArea === 'quality') return <QualityInspectionsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name, waterBodies: property.waterBodies }))} isSuperAdmin={appSession?.user.role === 'SUPER_ADMIN' || appSession?.user.role === 'OPERATIONS_DIRECTOR'} />;
   if (activeArea === 'updates' && canAccessUpdates) return <XimeUpdatesPage sidebar={renderAppSidebar()}
-    onOpenOpportunity={opportunityId => navigateToArea('opportunities', { opportunityId })} />;
+    onOpenOpportunity={opportunityId => navigateToArea('opportunities', { opportunityId })}
+    onOpenProposal={(propertyId, activityId) => {
+      navigateToArea('commercial');
+      void openProperty(propertyId, activityId);
+    }} />;
   if (activeArea === 'opportunities') return <OpportunitiesPage sidebar={renderAppSidebar()}
     initialOpportunityId={initialOpportunityId}
     directoryProperties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE')}
