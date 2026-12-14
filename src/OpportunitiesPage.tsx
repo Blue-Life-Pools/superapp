@@ -11,6 +11,7 @@ import { OpportunityMailDialog, type OpportunityMailStatus } from './Opportunity
 import { OpportunityApprovedMap } from './OpportunityApprovedMap';
 import { OpportunityInvoices } from './OpportunityInvoices';
 import { OpportunityComments } from './OpportunityComments';
+import { OpportunityEstimateEmails, type EstimateEmailProperty } from './OpportunityEstimateEmails';
 import { opportunityDurationLabel, currency, dateOnly, defaultOpportunityColumns, opportunityCategoryNames, opportunityFields, opportunityHasInvoice, opportunityStatuses, opportunityText, type Opportunity, type OpportunityCategory, type OpportunityCategoryCatalog as CategoryCatalog, type OpportunitySubcategory, type OpportunityField, type opportunityPayload } from './opportunityFields';
 import './OpportunitiesPage.css';
 
@@ -19,6 +20,11 @@ const emptyFilters: Filters = { search: '', status: '', property: '', category: 
 type Result = { items: Opportunity[]; total: number; page: number; limit: number; stats: { all: number; pending: number; accepted: number; converted: number }; facets: { statuses: string[]; properties: string[]; categories: string[]; contractors: string[]; contractorOptions?: string[]; technicians: string[]; hasUnspecifiedStatus: boolean } };
 const initialResult: Result = { items: [], total: 0, page: 1, limit: 25, stats: { all: 0, pending: 0, accepted: 0, converted: 0 }, facets: { statuses: [], properties: [], categories: [], contractors: [], technicians: [], hasUnspecifiedStatus: false } };
 const columnsKey = 'bluelife-opportunity-columns-v1';
+const opportunityTabs = [
+  { id: 'records', label: 'Opportunities' },
+  { id: 'estimate-emails', label: 'Estimate Emails' },
+] as const;
+type OpportunityTab = (typeof opportunityTabs)[number]['id'];
 const propertyNameKey = (name: string) => name.trim().toLowerCase();
 function uniquePropertyNames(names: string[]) {
   const byName = new Map<string, string>();
@@ -51,9 +57,17 @@ export function InvoicingPage({ sidebar, canRecord, properties, onBack, onRecord
   </div>;
 }
 
-export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
-  sidebar: ReactNode; properties: string[]; canEdit: boolean; canDelete: boolean;
+export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoading, directoryLoadFailed, canEdit, canDelete }: {
+  sidebar: ReactNode;
+  directoryProperties: EstimateEmailProperty[];
+  directoryLoading: boolean;
+  directoryLoadFailed: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
 }) {
+  const [activeTab, setActiveTab] = useState<OpportunityTab>('records');
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const properties = directoryProperties.map(property => property.name);
   const [data, setData] = useState(initialResult), [filters, setFilters] = useState(emptyFilters), [page, setPage] = useState(1), [limit, setLimit] = useState(25);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
   const [version, setVersion] = useState(0), [moreFilters, setMoreFilters] = useState(false), [columns, setColumns] = useState<OpportunityField[]>(savedColumns);
@@ -187,8 +201,8 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
 
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header opportunities-main-header">
-      <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>Estimates, approvals, repairs and invoicing in one shared workspace.</p></div>
-      <div className="opportunities-header-actions">
+      <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>{activeTab === 'records' ? 'Estimates, approvals, repairs and invoicing in one shared workspace.' : 'Find the email on file for a property and open it in your email app.'}</p></div>
+      <div className="opportunities-header-actions" hidden={activeTab !== 'records'}>
         <OpportunityEstimateAlerts request={request} onOpenOpportunity={id => void openMapOpportunity(id)} />
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoice</button>
         {canEdit && <>
@@ -198,6 +212,30 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
         </>}
       </div>
     </header>
+    <div className="opportunities-tabs" role="tablist" aria-label="Opportunities views">
+      {opportunityTabs.map(({ id, label }, index) => <button
+        key={id}
+        ref={element => { tabButtons.current[index] = element; }}
+        id={`opportunities-tab-${id}`}
+        type="button"
+        role="tab"
+        aria-selected={activeTab === id}
+        aria-controls={`opportunities-panel-${id}`}
+        tabIndex={activeTab === id ? 0 : -1}
+        onClick={() => setActiveTab(id)}
+        onKeyDown={event => {
+          const last = opportunityTabs.length - 1;
+          const next = event.key === 'ArrowRight' ? (index === last ? 0 : index + 1)
+            : event.key === 'ArrowLeft' ? (index === 0 ? last : index - 1)
+            : event.key === 'Home' ? 0 : event.key === 'End' ? last : null;
+          if (next === null) return;
+          event.preventDefault();
+          setActiveTab(opportunityTabs[next].id);
+          tabButtons.current[next]?.focus();
+        }}
+      >{label}</button>)}
+    </div>
+    <div id="opportunities-panel-records" role="tabpanel" aria-labelledby="opportunities-tab-records" tabIndex={0} hidden={activeTab !== 'records'}>
     {error && <p className="opportunities-message opportunities-error" role="alert">{error}<button type="button" onClick={() => setVersion((value) => value + 1)}>Retry</button></p>}{message && <p className="opportunities-message" role="status">{message}<button type="button" aria-label="Dismiss message" onClick={() => setMessage('')}><WorkspaceIcon name="close" /></button></p>}
     <section className="opportunities-kpis" aria-label="Opportunity quick views">{([['', 'All opportunities', data.stats.all, 'layers', 'all'], ['Pending', 'Pending', data.stats.pending, 'clock', 'pending'], ['Accepted', 'Accepted', data.stats.accepted, 'check-circle', 'accepted'], ['Converted', 'Converted', data.stats.converted, 'contract', 'converted']] as const).map(([value, label, count, icon, tone]) => <button type="button" key={value} className={`opportunity-kpi opportunity-kpi-${tone}`} aria-pressed={filters.status === value} onClick={() => changeFilter('status', value)}><span className="opportunity-kpi-icon"><WorkspaceIcon name={icon} /></span><span><span>{label}</span><strong>{count.toLocaleString()}</strong></span></button>)}</section>
     <section className="opportunities-filters" aria-label="Opportunity filters"><OpportunityPropertyPicker properties={searchProperties} value={filters.property || filters.search} selectedProperty={filters.property} onSearch={searchOpportunities} onSelect={filterByProperty} /><label><span className="opportunities-sr-only">Status filter</span><select aria-label="Status filter" value={filters.status} onChange={(event) => changeFilter('status', event.target.value)}><option value="">All statuses</option>{data.facets.statuses.map((status) => <option key={status}>{status}</option>)}{data.facets.hasUnspecifiedStatus && <option value="__NOT_RECORDED__">Not recorded</option>}</select></label><label><select aria-label="Category filter" value={filters.category} onChange={(event) => changeFilter('category', event.target.value)}><option value="">All categories</option>{data.facets.categories.map((name) => <option key={name}>{name}</option>)}</select></label><button type="button" className="opportunities-text-action" onClick={() => { setFilters(emptyFilters); setPage(1); }}>Clear filters</button>
@@ -220,5 +258,9 @@ export function OpportunitiesPage({ sidebar, properties, canEdit, canDelete }: {
     {editing && <OpportunityEditor key={`${editing === 'new' ? 'new' : editing.id}-${viewOnly}`} item={editing === 'new' ? null : editing} viewOnly={viewOnly} properties={propertyOptions} statuses={data.facets.statuses} contractors={contractorOptions} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setEditing(null)} onSave={save} canEditInvoice={canEdit} onEdit={canEdit ? () => setViewOnly(false) : undefined} />}
     {commentsFor && <OpportunityComments opportunity={commentsFor} request={request} onClose={() => setCommentsFor(null)} />}
     {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} contractors={contractorOptions} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
+    </div>
+    <div id="opportunities-panel-estimate-emails" role="tabpanel" aria-labelledby="opportunities-tab-estimate-emails" tabIndex={0} hidden={activeTab !== 'estimate-emails'}>
+      <OpportunityEstimateEmails properties={directoryProperties} loading={directoryLoading} loadFailed={directoryLoadFailed} />
+    </div>
   </div>;
 }

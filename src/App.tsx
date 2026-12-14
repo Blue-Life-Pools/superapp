@@ -734,8 +734,9 @@ function App() {
   const [trashActionId, setTrashActionId] =
     useState<string | null>(null);
 
-  const [, setLoading] =
+  const [propertiesLoading, setLoading] =
     useState(false);
+  const [propertiesLoadFailed, setPropertiesLoadFailed] = useState(false);
 
   const [search, setSearch] =
     useState('');
@@ -1060,6 +1061,8 @@ function App() {
     const userRole = appSession.user.role;
 
     async function loadProperties() {
+      setLoading(true);
+      setPropertiesLoadFailed(false);
       try {
         const [response, deletedResponse] = await Promise.all([
           fetch(`${API_URL}/properties`),
@@ -1083,6 +1086,7 @@ function App() {
           setDeletedProperties(await deletedResponse.json());
         }
       } catch (error) {
+        setPropertiesLoadFailed(true);
         console.error(error);
       } finally {
         setLoading(false);
@@ -2751,7 +2755,8 @@ function App() {
   if (activeArea === 'complaints') return <ComplaintsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name }))} />;
   if (activeArea === 'quality') return <QualityInspectionsPage sidebar={renderAppSidebar()} properties={properties.map((property) => ({ id: property.id, name: property.name, waterBodies: property.waterBodies }))} isSuperAdmin={appSession?.user.role === 'SUPER_ADMIN' || appSession?.user.role === 'OPERATIONS_DIRECTOR'} />;
   if (activeArea === 'opportunities') return <OpportunitiesPage sidebar={renderAppSidebar()}
-    properties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE').map(property => property.name)}
+    directoryProperties={properties.filter(property => property.lifecycleStatus !== 'INACTIVE')}
+    directoryLoading={propertiesLoading} directoryLoadFailed={propertiesLoadFailed}
     canEdit={['REPORTS', 'COMMERCIAL', 'HEALTH', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')}
     canDelete={['REPORTS', 'HEALTH', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role || '')} />;
   if (activeArea === 'invoicing' && canAccessInvoicing) return <InvoicingPage sidebar={renderAppSidebar()} canRecord
