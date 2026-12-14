@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { API_URL, apiFetch } from './api';
 import { SearchField } from './SearchField';
 import { WorkspaceIcon } from './WorkspaceIcon';
 
@@ -8,55 +9,279 @@ export type EstimateEmailProperty = {
   contacts: { isPrimary: boolean; contact: { email: string | null } }[];
 };
 
-const pageSize = 25;
-const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+type Field = 'emails' | 'comment';
+type Cell = { propertyId: string; field: Field };
+type Edit = Cell & { value: string };
+type CellChange = Edit & { expectedValue?: string | null };
+type SavedContact = { propertyId: string; emails: string | null; comment: string };
 
-export function OpportunityEstimateEmails({ properties, loading, loadFailed }: {
+const columns = [
+  { field: 'emails', label: 'Estimate emails' },
+  { field: 'comment', label: 'Comentario' },
+] as const;
+const pageSize = 25;
+const contactsUrl = `${API_URL}/opportunities/estimate-contacts`;
+const moveClipboardType = 'application/x-bluelife-estimate-cell';
+const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+const cellKey = ({ propertyId, field }: Cell) => `${propertyId}-${field}`;
+
+function defaultEmail(contacts: EstimateEmailProperty['contacts']) {
+  const recipient = contacts.find(contact => contact.isPrimary) ?? contacts[0];
+  const address = recipient?.contact.email?.trim() ?? '';
+  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) ? address : '';
+}
+
+async function estimateContacts(init?: RequestInit): Promise<SavedContact[]> {
+  const response = await apiFetch(contactsUrl, init);
+  if (response.ok) return response.json();
+  const body = await response.json().catch(() => null);
+  throw new Error(typeof body?.message === 'string' ? body.message : 'Could not save or load estimate contacts.');
+}
+
+export function OpportunityEstimateEmails({ properties, loading, loadFailed, active, canEdit }: {
   properties: EstimateEmailProperty[];
   loading: boolean;
   loadFailed: boolean;
+  active: boolean;
+  canEdit: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const rows = useMemo(() => properties.map(({ id, name, contacts }) => {
-    const recipient = contacts.find(contact => contact.isPrimary) ?? contacts[0];
-    const address = recipient?.contact.email?.trim() ?? '';
-    const email = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) ? address : null;
-    return { id, name, email };
-  }).sort((a, b) => a.name.localeCompare(b.name)), [properties]);
+  const [contacts, setContacts] = useState<Map<string, SavedContact> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [status, setStatus] = useState('');
+  const [selection, setSelection] = useState<Cell | null>(null);
+  const [editing, setEditing] = useState<Edit | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const cut = useRef<(Edit & { token: string; expectedValue: string | null }) | null>(null);
+  const cells = useRef(new Map<string, HTMLTableCellElement>());
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const didLoad = contacts !== null;
+  const editable = canEdit && didLoad;
+
+  useEffect(() => {
+    if (!active || didLoad) return;
+    const controller = new AbortController();
+    setLoadError('');
+    void estimateContacts({ signal: controller.signal })
+      .then(entries => { if (!controller.signal.aborted) setContacts(new Map(entries.map(entry => [entry.propertyId, entry]))); })
+      .catch(() => { if (!controller.signal.aborted) setLoadError('Could not load saved estimate emails and comments.'); });
+    return () => controller.abort();
+  }, [active, attempt, didLoad]);
+
+  const rows = useMemo(() => properties.map(({ id, name, contacts: propertyContacts }) => {
+    const saved = contacts?.get(id);
+    return { id, name, emails: saved?.emails ?? defaultEmail(propertyContacts), comment: saved?.comment ?? '' };
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [contacts, properties]);
   const query = normalize(search.trim());
-  const filtered = rows.filter(row => normalize(row.name).includes(query) || (row.email && normalize(row.email).includes(query)));
+  const filtered = rows.filter(row => normalize(`${row.name} ${row.emails} ${row.comment}`).includes(query));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * pageSize;
+  const visible = filtered.slice(offset, offset + pageSize);
+  const selected = visible.some(row => row.id === selection?.propertyId) ? selection : { propertyId: visible[0]?.id, field: 'emails' };
+
+  function focusCell(cell: Cell) {
+    const rowIndex = filtered.findIndex(row => row.id === cell.propertyId);
+    if (rowIndex < 0) return;
+    setSelection(cell);
+    setPage(Math.floor(rowIndex / pageSize) + 1);
+    requestAnimationFrame(() => (cells.current.get(cellKey(cell)) ?? searchInput.current)?.focus());
+  }
+
+  function move(cell: Cell, key: string, reverse = false) {
+    const row = filtered.findIndex(item => item.id === cell.propertyId);
+    const column = cell.field === 'emails' ? 0 : 1;
+    if (key === 'Tab') {
+      const index = row * columns.length + column + (reverse ? -1 : 1);
+      const target = filtered[Math.floor(index / columns.length)];
+      if (!target) return false;
+      focusCell({ propertyId: target.id, field: columns[index % columns.length].field });
+      return true;
+    }
+    const nextRow = key === 'ArrowUp' ? row - 1 : key === 'ArrowDown' || key === 'Enter' ? row + 1 : row;
+    const nextField = key === 'ArrowLeft' ? 'emails' : key === 'ArrowRight' ? 'comment' : cell.field;
+    if (!filtered[nextRow]) return false;
+    focusCell({ propertyId: filtered[nextRow].id, field: nextField });
+    return true;
+  }
+
+  function startEdit(cell: Cell, value: string) {
+    if (!editable || savingRef.current) return;
+    setSelection(cell);
+    setSaveError('');
+    setEditing({ ...cell, value });
+    requestAnimationFrame(() => {
+      editor.current?.focus();
+      editor.current?.setSelectionRange(value.length, value.length);
+    });
+  }
+
+  async function save(cellsToSave: CellChange[]) {
+    if (!editable || savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError('');
+    setStatus('');
+    try {
+      const saved = await estimateContacts({
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cells: cellsToSave }),
+      });
+      setContacts(current => new Map([...(current ?? []), ...saved.map(entry => [entry.propertyId, entry] as const)]));
+      setStatus('Changes saved.');
+      return true;
+    } catch (error) {
+      setSaveError((error as Error).message);
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function finishEdit(edit: Edit, previous: string, key?: string, reverse = false) {
+    if (savingRef.current) return;
+    if (edit.value !== previous && !(await save([edit]))) return;
+    setEditing(null);
+    if (key) {
+      if (!move(edit, key, reverse)) focusCell(edit);
+    }
+  }
+
+  function handleKey(event: KeyboardEvent<HTMLTableCellElement>, cell: Cell, value: string) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key.startsWith('Arrow') || event.key === 'Tab') {
+      const moved = move(cell, event.key, event.shiftKey);
+      if (moved || event.key !== 'Tab') event.preventDefault();
+      return;
+    }
+    if (event.key === 'Escape') {
+      cut.current = null;
+      setStatus('');
+      return;
+    }
+    if (!editable || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      if (value) void save([{ ...cell, value: '' }]);
+    } else if (event.key === 'Enter' || event.key === 'F2' || event.key.length === 1) {
+      event.preventDefault();
+      startEdit(cell, event.key.length === 1 ? event.key : value);
+    }
+  }
+
+  function copy(event: ClipboardEvent<HTMLTableCellElement>, cell: Cell, value: string, isCut: boolean) {
+    if (event.target !== event.currentTarget || (isCut && !editable)) return;
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', value);
+    cut.current = null;
+    if (isCut && value) {
+      const token = cellKey(cell);
+      event.clipboardData.setData(moveClipboardType, token);
+      const saved = contacts?.get(cell.propertyId);
+      const expectedValue = cell.field === 'emails' ? saved?.emails ?? null : saved?.comment ?? '';
+      cut.current = { ...cell, value, token, expectedValue };
+      setStatus('Choose another cell in the same column and paste to move the value.');
+    }
+  }
+
+  async function paste(event: ClipboardEvent<HTMLTableCellElement>, cell: Cell) {
+    if (event.target !== event.currentTarget || !editable) return;
+    event.preventDefault();
+    const value = event.clipboardData.getData('text/plain').replace(/\r\n/g, '\n');
+    if (!value) return;
+    const source = cut.current;
+    if (source && event.clipboardData.getData(moveClipboardType) === source.token && value === source.value) {
+      if (cell.field !== source.field) {
+        setSaveError('Move values within the same column.');
+        return;
+      }
+      if (cell.propertyId === source.propertyId) return;
+      if (await save([
+        { ...cell, value },
+        { propertyId: source.propertyId, field: source.field, value: '', expectedValue: source.expectedValue },
+      ])) cut.current = null;
+      return;
+    }
+    await save([{ ...cell, value }]);
+  }
 
   return <>
     <div className="opportunity-estimate-email-toolbar">
-      <SearchField aria-label="Search properties or estimate emails" placeholder="Search property or email" value={search} onChange={event => {
+      <SearchField ref={searchInput} aria-label="Search properties, estimate emails or comments" placeholder="Search property, email or comment" value={search} onChange={event => {
         setSearch(event.target.value);
         setPage(1);
       }} />
     </div>
-    <div className="opportunities-table-wrap" aria-busy={loading}>
-      <table className="opportunities-table opportunity-estimate-email-table">
-        <thead><tr><th scope="col">Property</th><th scope="col">Estimate email</th></tr></thead>
+    {editable && <p id="estimate-contact-grid-help" className="estimate-contact-grid-help">Use the arrow keys to move, Enter to edit, or Delete to clear. Cut and paste to move a value within a column.</p>}
+    {loadError && <p className="opportunities-message opportunities-error" role="alert">{loadError}<button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
+    {saveError && <p className="opportunities-message opportunities-error" role="alert">{saveError}</p>}
+    <div className="opportunities-table-wrap" aria-busy={loading || (active && !didLoad && !loadError)}>
+      <table role="grid" aria-label="Estimate contacts" aria-describedby={editable ? 'estimate-contact-grid-help' : undefined} aria-readonly={!editable} className="opportunities-table opportunity-estimate-email-table">
+        <thead><tr><th scope="col">Property</th>{columns.map(({ field, label }) => <th scope="col" key={field}>{label}</th>)}</tr></thead>
         <tbody>
-          {filtered.slice(offset, offset + pageSize).map(({ id, name, email }) => <tr key={id}>
-            <td>{name}</td>
-            <td>{email
-              ? <a href={`mailto:${encodeURIComponent(email).replace('%40', '@')}`}>{email}</a>
-              : <span className="opportunity-estimate-email-missing">No email on file</span>}</td>
+          {visible.map(row => <tr key={row.id}>
+            <th scope="row">{row.name}</th>
+            {columns.map(({ field, label }) => {
+              const cell = { propertyId: row.id, field };
+              const key = cellKey(cell);
+              const value = row[field];
+              const isSelected = selected?.propertyId === row.id && selected.field === field;
+              const edit = editing && cellKey(editing) === key ? editing : null;
+              return <td key={field} role="gridcell" tabIndex={isSelected ? 0 : -1} aria-selected={isSelected}
+                ref={element => { if (element) cells.current.set(key, element); else cells.current.delete(key); }}
+                onFocus={() => setSelection(cell)}
+                onClick={event => { if (event.target === event.currentTarget || !edit) event.currentTarget.focus(); }}
+                onDoubleClick={() => { if (!edit) startEdit(cell, value); }}
+                onKeyDown={event => handleKey(event, cell, value)}
+                onCopy={event => copy(event, cell, value, false)}
+                onCut={event => copy(event, cell, value, true)}
+                onPaste={event => void paste(event, cell)}
+              >
+                {edit ? <textarea ref={editor} aria-label={`${label} for ${row.name}`} placeholder={field === 'emails' ? 'Separate emails with commas or new lines' : undefined} value={edit.value} rows={3} maxLength={5000} readOnly={saving}
+                  onChange={event => setEditing({ ...edit, value: event.target.value })}
+                  onBlur={() => void finishEdit(edit, value)}
+                  onKeyDown={event => {
+                    if (savingRef.current) return;
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setEditing(null);
+                      setSaveError('');
+                      focusCell(cell);
+                    } else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
+                      event.preventDefault();
+                      void finishEdit(edit, value, event.key, event.shiftKey);
+                    }
+                  }}
+                /> : <div className="estimate-contact-cell-value">
+                  <span className={value ? 'estimate-contact-value' : 'opportunity-estimate-email-missing'}>{value || (field === 'emails' ? 'No email on file' : '')}</span>
+                  {editable && <button type="button" className="estimate-contact-edit" tabIndex={-1} aria-label={`Edit ${label} for ${row.name}`} onClick={event => {
+                    event.stopPropagation();
+                    startEdit(cell, value);
+                  }}><WorkspaceIcon name="edit" /></button>}
+                </div>}
+              </td>;
+            })}
           </tr>)}
-          {!filtered.length && <tr><td colSpan={2} className="opportunities-empty">
+          {!visible.length && <tr><td colSpan={3} className="opportunities-empty">
             {loading ? 'Loading properties…' : loadFailed ? 'Could not load properties.' : query ? 'No properties match your search.' : 'No properties in the directory.'}
           </td></tr>}
         </tbody>
       </table>
     </div>
-    {filtered.length > 0 && <footer className="opportunities-pagination">
-      <span aria-live="polite">{offset + 1}–{Math.min(offset + pageSize, filtered.length)} of {filtered.length.toLocaleString()} properties</span>
-      <button type="button" className="opportunities-icon-action" aria-label="Previous properties" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}><WorkspaceIcon name="chevron-left" /></button>
-      <button type="button" className="opportunities-icon-action" aria-label="Next properties" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}><WorkspaceIcon name="chevron-right" /></button>
-    </footer>}
+    <footer className="opportunities-pagination">
+      <span className="estimate-contact-save-status" role="status">{saving ? 'Saving…' : status}</span>
+      {filtered.length > 0 && <>
+        <span>{offset + 1}–{Math.min(offset + pageSize, filtered.length)} of {filtered.length.toLocaleString()} properties</span>
+        <button type="button" className="opportunities-icon-action" aria-label="Previous properties" disabled={currentPage <= 1 || saving} onClick={() => setPage(currentPage - 1)}><WorkspaceIcon name="chevron-left" /></button>
+        <button type="button" className="opportunities-icon-action" aria-label="Next properties" disabled={currentPage >= totalPages || saving} onClick={() => setPage(currentPage + 1)}><WorkspaceIcon name="chevron-right" /></button>
+      </>}
+    </footer>
   </>;
 }

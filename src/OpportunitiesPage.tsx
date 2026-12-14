@@ -201,7 +201,7 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
 
   return <div className="page app-page opportunities-page">{sidebar}
     <header className="area-page-header opportunities-header opportunities-main-header">
-      <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>{activeTab === 'records' ? 'Estimates, approvals, repairs and invoicing in one shared workspace.' : 'Find the email on file for a property and open it in your email app.'}</p></div>
+      <div><span className="area-eyebrow">COMMERCIAL OPERATIONS</span><h1>Opportunities</h1><p>{activeTab === 'records' ? 'Estimates, approvals, repairs and invoicing in one shared workspace.' : 'Find estimate email addresses and comments by property.'}</p></div>
       <div className="opportunities-header-actions" hidden={activeTab !== 'records'}>
         <OpportunityEstimateAlerts request={request} onOpenOpportunity={id => void openMapOpportunity(id)} />
         <button type="button" className="opportunities-button opportunities-button-secondary" onClick={() => setBilling(true)}><WorkspaceIcon name="contract" />Invoice</button>
@@ -260,7 +260,7 @@ export function OpportunitiesPage({ sidebar, directoryProperties, directoryLoadi
     {canEdit && integrationOpen && <OpportunityMailDialog initial={integration} properties={propertyOptions} statuses={data.facets.statuses} contractors={contractorOptions} onAddContractor={addContractor} catalog={catalog} catalogError={catalogError} onRetryCatalog={retryCatalog} onAddSubcategory={canEdit ? addSubcategory : undefined} onClose={() => setIntegrationOpen(false)} onChange={() => setVersion(value => value + 1)} />}
     </div>
     <div id="opportunities-panel-estimate-emails" role="tabpanel" aria-labelledby="opportunities-tab-estimate-emails" tabIndex={0} hidden={activeTab !== 'estimate-emails'}>
-      <OpportunityEstimateEmails properties={directoryProperties} loading={directoryLoading} loadFailed={directoryLoadFailed} />
+      <OpportunityEstimateEmails properties={directoryProperties} loading={directoryLoading} loadFailed={directoryLoadFailed} active={activeTab === 'estimate-emails'} canEdit={canEdit} />
     </div>
   </div>;
 }

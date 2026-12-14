@@ -29,9 +29,68 @@
   margin-bottom: 14px;
 }
 .opportunity-estimate-email-toolbar .workspace-search { width: min(360px, 100%); }
-.opportunity-estimate-email-table th:first-child { width: 42%; }
-.opportunity-estimate-email-table td a { color: #0c4ca1; text-decoration: underline; }
+.estimate-contact-grid-help { margin: 0 0 12px; color: #52627b; font-size: 12px; }
+.opportunity-estimate-email-table thead th { white-space: normal; }
+.opportunity-estimate-email-table thead th:first-child { width: 28%; }
+.opportunity-estimate-email-table tbody th {
+  border-bottom: 1px solid #edf0f5;
+  background: transparent;
+  color: #243553;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.opportunity-estimate-email-table tbody tr:last-child th { border-bottom: 0; }
+.opportunity-estimate-email-table[aria-readonly='false'] [role='gridcell'] { cursor: pointer; }
+.opportunity-estimate-email-table [role='gridcell']:focus { outline: none; }
+.estimate-contact-cell-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 27px;
+  border-radius: 7px;
+  padding-inline: 6px;
+}
+.opportunity-estimate-email-table [role='gridcell']:focus-within .estimate-contact-cell-value {
+  outline: 2px solid #0866ff;
+  outline-offset: 1px;
+}
+.opportunity-estimate-email-table [aria-selected='true'] .estimate-contact-cell-value { background: #f4f8ff; }
+.estimate-contact-edit {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #0c4ca1;
+  cursor: pointer;
+  visibility: hidden;
+}
+.opportunity-estimate-email-table [role='gridcell']:is(:hover, :focus-within, [aria-selected='true']) .estimate-contact-edit { visibility: visible; }
+.estimate-contact-edit:hover { background: #e4efff; }
+.estimate-contact-edit .workspace-icon { width: 15px; height: 15px; }
+.opportunity-estimate-email-table textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 65px;
+  padding: 6px;
+  resize: vertical;
+  border: 1px solid #aac8f7;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.estimate-contact-value { white-space: pre-wrap; }
 .opportunity-estimate-email-missing { color: #60708a; }
+.estimate-contact-save-status { margin-inline-end: auto; }
 .opportunities-page .opportunities-header .area-eyebrow { color: #0866ff; font-size: 12px; font-weight: 650; letter-spacing: 0; }
 .opportunities-page .opportunities-header h1 { margin: 3px 0; color: #0c1530; font-size: 30px; font-weight: 700; line-height: 1.2; letter-spacing: -.025em; }
 .opportunities-page .opportunities-header p { margin: 0; color: #52627b; font-size: 14px; line-height: 1.5; }
