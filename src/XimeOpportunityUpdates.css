@@ -1,0 +1,18 @@
+.xime-updates-toolbar,
+.xime-updates-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.xime-updates-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.xime-updates-toolbar > .workspace-search { width: min(380px, 100%); }
+.xime-updates-filters [aria-pressed='true'] { border-color: #aac8f7; background: #f4f8ff; color: #0c4ca1; }
+.xime-updates-filters button > span { font-variant-numeric: tabular-nums; }
+.xime-updates-table { min-width: 750px; }
+.xime-updates-table :is(th, td):last-child { width: 145px; }
+.xime-updates-table td small { display: block; color: #52627b; }
+.xime-updates-table td strong { font-weight: 650; }
+.xime-previous-emails { white-space: pre-line; }
+.xime-updates-table td button.opportunities-button { min-height: 30px; padding: 5px 8px; font-size: 12px; }
+.xime-updates-table td button.opportunities-button .workspace-icon { width: 14px; height: 14px; }
