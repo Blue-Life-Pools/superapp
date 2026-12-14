@@ -16,7 +16,7 @@ type Property = { id: string; name: string; code: string | null; lifecycleStatus
 type Chemical = ConsumptionChemical & { expectedMin: number | null; expectedMax: number | null; status: string; expectedQuantity?: number; expectedMean?: number; historicalMean?: number; historicalMonths?: number; historicalFactor?: number; excludedMonths?: number[]; seasonal?: boolean; excessQuantity?: number | null; excessPercent?: number | null; referenceSource?: string | null };
 type Period = { technicianOverride?: string | null; month?: string; propertyId: string; monthlyFee: number | null; feeSource: string | null; sourceName: string | null; budgetPercent?: number | null; seasonFactor?: number; references?: Array<{ name: string; unit: string; min?: number; max?: number }>; chemicals: Chemical[]; totalCost: number; costPercent: number | null; allocation: { basis: string; totalGallons: number | null; unallocatedFee: number; unallocatedCost: number; bodies: Array<Body & { share: number; monthlyFee: number | null; chemicalCost: number; costPercent: number | null; chemicals: Chemical[] }> } };
 type RecurringOverconsumption = { propertyId: string; propertyName: string; months: number; followUpCount?: number; resolved?: boolean; entries: Array<{ month: string; chemicalName: string; unit: string; quantity: number; threshold: number; excessPercent: number }> };
-export type Dashboard = { properties: Property[]; periods: Period[]; overconsumptionMonthCounts?: Record<string, number>; recurringOverconsumption?: RecurringOverconsumption[]; followUpCounts?: Record<string, number>; history?: { year: number; matchedProperties: number; unmatchedProperties: number; preliminary: boolean } };
+export type Dashboard = { properties: Property[]; periods: Period[]; overconsumptionMonthCounts?: Record<string, number>; recurringOverconsumption?: RecurringOverconsumption[]; followUpCounts?: Record<string, number>; leakFollowUpPropertyIds?: string[]; history?: { year: number; matchedProperties: number; unmatchedProperties: number; preliminary: boolean } };
 type Preview = ConsumptionImportRow & { matchedProperty: { id: string; name: string } | null; status: string; existing: boolean };
 type FollowUpComment = { id: string; authorName: string; body: string; tags: string[]; occurredAt: string };
 
@@ -226,7 +226,9 @@ export function ChemicalConsumptionPanel() {
           <tbody>{overconsumption.map(({ period: item, propertyName, technician }) => {
             const property = dashboard.properties.find((entry) => entry.id === item.propertyId)!;
             return <tr key={item.propertyId}>
-              <th scope="row"><button type="button" onClick={() => { setPropertyId(item.propertyId); setSearch(propertyName); }}>{propertyName}</button>{inactiveLabel(property) && <small className="consumption-inactive-badge">{inactiveLabel(property)}</small>}<small>All chemicals · {dashboard.followUpCounts?.[item.propertyId] || 0} notes</small></th>
+              <th scope="row"><button type="button" onClick={() => { setPropertyId(item.propertyId); setSearch(propertyName); }}>{propertyName}</button>
+                {dashboard.leakFollowUpPropertyIds?.includes(item.propertyId) && <span className="consumption-leak-marker" role="img" aria-label="Leak report or estimate documented" title="Leak report or estimate documented"><WorkspaceIcon name="drop" /></span>}
+                {inactiveLabel(property) && <small className="consumption-inactive-badge">{inactiveLabel(property)}</small>}<small>All chemicals · {dashboard.followUpCounts?.[item.propertyId] || 0} notes</small></th>
               <td className="consumption-excess">{money(item.totalCost)}</td>
               <td>{money(item.monthlyFee)}</td>
               <td><span className="consumption-variation">{percent(item.costPercent)}</span></td>

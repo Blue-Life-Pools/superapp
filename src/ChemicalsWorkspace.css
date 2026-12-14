@@ -58,6 +58,8 @@
 .consumption-overage-table tbody th::before { position: absolute; top: 16%; bottom: 16%; left: 5px; width: 4px; border-radius: 5px; background: #ce596e; content: ''; }
 .consumption-overage-table th button { border: 0; padding: 0; background: transparent; color: #253650; font-size: 14px; font-weight: 650; text-align: left; cursor: pointer; }
 .consumption-overage-table th button:hover { color: #0875d4; text-decoration: underline; }
+.consumption-leak-marker { display: inline-flex; margin-left: 7px; color: #0875d4; vertical-align: middle; }
+.consumption-leak-marker .workspace-icon { width: 16px; height: 16px; }
 .consumption-overage-table th > small { display: block; margin-top: 4px; color: #8190a6; font-size: 10px; font-weight: 400; line-height: 1.5; }
 .consumption-overage-table td { white-space: nowrap; font-weight: 600; }
 .consumption-overage-table td small { color: #7a8ba1; font-size: 10px; font-weight: 400; }
