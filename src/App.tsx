@@ -2958,7 +2958,7 @@ function App() {
 
         <nav className="property-tabs" aria-label="Property workspace">
           {([
-            ['overview', 'Overview'], ['commercial', 'Commercial'], ['estimates', 'Estimates'], ['contracts', 'Contracts'], ['quality', 'Quality'],
+            ['overview', 'Overview'], ['commercial', 'Commercial'], ['contracts', 'Contracts'], ['estimates', 'Estimates'], ['quality', 'Quality'],
           ] as Array<[PropertyTab, string]>).map(([tab, label]) => <button type="button" className={propertyTab === tab ? 'property-tab-active' : ''} key={tab} aria-pressed={propertyTab === tab} onClick={() => setPropertyTab(tab)}><WorkspaceIcon name={({ overview: 'home', commercial: 'commercial', estimates: 'reports', contracts: 'contract', quality: 'quality' } as const)[tab]} />{label}</button>)}
         </nav>
 
