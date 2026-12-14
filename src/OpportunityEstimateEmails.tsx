@@ -2,18 +2,18 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEv
 import { API_URL, apiFetch } from './api';
 import { SearchField } from './SearchField';
 import { WorkspaceIcon } from './WorkspaceIcon';
+import { estimateRecipients, estimateSourceLabel, type EstimateDirectoryEntry, type EstimatePropertyContact } from './estimateRecipients';
 
 export type EstimateEmailProperty = {
   id: string;
   name: string;
-  contacts: { isPrimary: boolean; contact: { email: string | null; firstName?: string | null; lastName?: string | null } }[];
+  contacts: EstimatePropertyContact[];
 };
 
 type Field = 'names' | 'emails' | 'comment';
 type Cell = { propertyId: string; field: Field };
 type Edit = Cell & { value: string };
 type CellChange = Edit & { expectedValue?: string | null };
-type SavedContact = { propertyId: string; emails: string | null; comment: string; recipientNames?: Record<string, string> };
 
 const columns = [
   { field: 'names', label: 'Nombre' },
@@ -26,13 +26,7 @@ const moveClipboardType = 'application/x-bluelife-estimate-cell';
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const cellKey = ({ propertyId, field }: Cell) => `${propertyId}-${field}`;
 
-function defaultEmail(contacts: EstimateEmailProperty['contacts']) {
-  const recipient = contacts.find(contact => contact.isPrimary) ?? contacts[0];
-  const address = recipient?.contact.email?.trim() ?? '';
-  return /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) ? address : '';
-}
-
-async function estimateContacts(init?: RequestInit): Promise<SavedContact[]> {
+async function estimateContacts(init?: RequestInit): Promise<EstimateDirectoryEntry[]> {
   const response = await apiFetch(contactsUrl, init);
   if (response.ok) return response.json();
   const body = await response.json().catch(() => null);
@@ -48,7 +42,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
 }) {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [contacts, setContacts] = useState<Map<string, SavedContact> | null>(null);
+  const [contacts, setContacts] = useState<Map<string, EstimateDirectoryEntry> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -85,16 +79,8 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   }, [active, attempt]);
 
   const rows = useMemo(() => properties.map(({ id, name, contacts: propertyContacts }) => {
-    const saved = contacts?.get(id);
-    const emails = saved?.emails ?? defaultEmail(propertyContacts);
-    const contactNames = new Map(propertyContacts.map(({ contact }) => [
-      contact.email?.trim().toLowerCase(), [contact.firstName, contact.lastName].filter(Boolean).join(' ').trim(),
-    ]));
-    const recipients = emails.split('\n').filter(Boolean).map(email => ({
-      email,
-      name: saved?.recipientNames?.[email.toLowerCase()] ?? contactNames.get(email.toLowerCase()) ?? '',
-    }));
-    return { id, name, emails, recipients, names: recipients.map(recipient => recipient.name).join('\n'), comment: saved?.comment ?? '' };
+    const info = estimateRecipients(contacts?.get(id), propertyContacts);
+    return { id, name, ...info, names: info.recipients.map(recipient => recipient.name).join('\n') };
   }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [contacts, properties]);
   const query = normalize(search.trim());
   const filtered = rows.filter(row => normalize(`${row.name} ${row.names} ${row.emails} ${row.comment}`).includes(query));
@@ -330,6 +316,11 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
                 /> : <div className="estimate-contact-cell-value">
                   {field === 'names' && row.recipients.length ? <span className="estimate-recipient-name-list">
                     {row.recipients.map(recipient => <span key={recipient.email} title={recipient.email} className={recipient.name ? undefined : 'opportunity-estimate-email-missing'}>{recipient.name || 'No name on file'}</span>)}
+                  </span> : field === 'emails' && row.recipients.length ? <span className="estimate-recipient-name-list">
+                    {row.recipients.map(recipient => <span className="estimate-directory-recipient" key={recipient.email}>
+                      <span>{recipient.email}</span>
+                      {recipient.source && <small className="estimate-recipient-source">{estimateSourceLabel[recipient.source]}</small>}
+                    </span>)}
                   </span> : <span className={value ? 'estimate-contact-value' : 'opportunity-estimate-email-missing'}>{value || (field === 'emails' ? 'No email on file' : '')}</span>}
                   {editable && (field !== 'names' || row.recipients.length > 0) && <button type="button" className="estimate-contact-edit" tabIndex={-1} aria-label={`Edit ${label} for ${row.name}`} onClick={event => {
                     event.stopPropagation();

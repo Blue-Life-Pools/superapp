@@ -1,0 +1,60 @@
+.property-estimate-approvers { min-width: 0; }
+.property-estimate-approver-heading, .property-estimate-approver-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.property-estimate-approver-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #17233b;
+  font-size: 17px;
+  font-weight: 650;
+}
+.property-estimate-approver-heading .workspace-icon, .property-estimate-approver-form .workspace-icon { width: 16px; height: 16px; }
+.property-estimate-approver-heading .workspace-icon { color: #0866ff; }
+.property-estimate-approvers > p { margin: 12px 0 0; color: #52627b; font-size: 13px; }
+.property-estimate-approver-list { margin: 10px 0 0; padding: 0; list-style: none; }
+.property-estimate-approver-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 9px;
+  border-bottom: 1px solid #edf0f5;
+  color: #263754;
+  font-size: 13px;
+}
+.property-estimate-approver-list li:last-child { border-bottom: 0; }
+.property-estimate-approver-list li div, .property-estimate-approver-comment { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.property-estimate-approver-list small, .estimate-recipient-source {
+  color: #52627b;
+  font-size: 11px;
+}
+.property-estimate-approver-comment span { white-space: pre-wrap; }
+.property-estimate-approver-form { display: grid; gap: 10px; margin-top: 12px; }
+.property-estimate-approver-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: end; gap: 8px; }
+.property-estimate-approver-form label { display: grid; gap: 4px; color: #52627b; font-size: 12px; }
+.property-estimate-approver-form :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe5ef;
+  border-radius: 7px;
+  padding: 7px;
+  color: #17233b;
+  font: inherit;
+}
+.property-estimate-approver-actions { justify-content: flex-end; }
+.property-estimate-approver-add { justify-self: start; }
+.property-estimate-approver-form :is(.property-estimate-approver-add, .property-estimate-approver-remove) { display: inline-flex; align-items: center; gap: 5px; }
+.property-estimate-approver-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: #a53144; font-size: 13px; }
+.property-overview-estimate-approvers { grid-column: 1 / -1; }
+@media (max-width: 480px) {
+  .property-estimate-approver-fields { grid-template-columns: minmax(0, 1fr) auto; }
+  .property-estimate-approver-fields label:first-child { grid-column: 1 / -1; }
+}

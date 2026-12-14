@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { WorkspaceIcon } from './WorkspaceIcon';
+import { PropertyEstimateApprovers } from './PropertyEstimateApprovers';
 
 type OverviewProperty = {
+  id: string;
   sku?: string | null;
   propertyType: string | null; segment: string | null; leadSource: string | null; lifecycleStatus: string;
   managementCompany: { name: string } | null;
   addressLine1: string | null; city: string | null; county: string | null; state: string | null; zipCode: string | null;
   sharepointFolderUrl: string | null;
-  contacts: Array<{ id: string; role: string | null; contact: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null } }>;
+  contacts: Array<{ id: string; role: string | null; isPrimary: boolean; contact: { firstName: string | null; lastName: string | null; email: string | null; phone: string | null } }>;
   waterBodies: Array<{ id: string; name: string; type: string; size: string | null; gallons: number | null }>;
 };
 
@@ -109,5 +111,7 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
     <article className="property-overview-section property-sharepoint-section"><div className="property-overview-heading"><h2><WorkspaceIcon name="folder" />SharePoint</h2></div>
       {property.sharepointFolderUrl ? <a className="property-folder-link" href={property.sharepointFolderUrl} target="_blank" rel="noreferrer"><WorkspaceIcon name="external" />Open Property Folder</a> : <div className="property-folder-pending"><p className="property-overview-empty">The SharePoint folder is not available yet.</p><button type="button" className="property-overview-edit" onClick={onRetrySharePoint} disabled={creatingSharePoint}>{creatingSharePoint ? 'Creating folder...' : 'Retry SharePoint'}</button></div>}
     </article>
+    <PropertyEstimateApprovers propertyId={property.id} contacts={property.contacts} source="COMMERCIAL"
+      canEdit={property.lifecycleStatus !== 'INACTIVE'} className="property-overview-section property-overview-estimate-approvers" />
   </section>;
 }
