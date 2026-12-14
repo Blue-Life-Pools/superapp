@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { API_URL, apiFetch } from './api';
 import { SearchField } from './SearchField';
 import { WorkspaceIcon } from './WorkspaceIcon';
@@ -6,16 +6,17 @@ import { WorkspaceIcon } from './WorkspaceIcon';
 export type EstimateEmailProperty = {
   id: string;
   name: string;
-  contacts: { isPrimary: boolean; contact: { email: string | null } }[];
+  contacts: { isPrimary: boolean; contact: { email: string | null; firstName?: string | null; lastName?: string | null } }[];
 };
 
-type Field = 'emails' | 'comment';
+type Field = 'names' | 'emails' | 'comment';
 type Cell = { propertyId: string; field: Field };
 type Edit = Cell & { value: string };
 type CellChange = Edit & { expectedValue?: string | null };
-type SavedContact = { propertyId: string; emails: string | null; comment: string };
+type SavedContact = { propertyId: string; emails: string | null; comment: string; recipientNames?: Record<string, string> };
 
 const columns = [
+  { field: 'names', label: 'Nombre' },
   { field: 'emails', label: 'Estimate emails' },
   { field: 'comment', label: 'Comentario' },
 ] as const;
@@ -54,14 +55,21 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   const [status, setStatus] = useState('');
   const [selection, setSelection] = useState<Cell | null>(null);
   const [editing, setEditing] = useState<Edit | null>(null);
+  const [nameDraft, setNameDraft] = useState<{ propertyId: string; values: Record<string, string> } | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
-  const cut = useRef<(Edit & { token: string; expectedValue: string | null }) | null>(null);
+  const cut = useRef<(Edit & { token: string; expectedValue: string | null; recipientNames?: Record<string, string> }) | null>(null);
   const cells = useRef(new Map<string, HTMLTableCellElement>());
   const editor = useRef<HTMLTextAreaElement>(null);
+  const firstNameInput = useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const didLoad = contacts !== null;
   const editable = canEdit && didLoad;
+  const activeNameProperty = nameDraft?.propertyId;
+
+  useLayoutEffect(() => {
+    if (activeNameProperty) firstNameInput.current?.focus();
+  }, [activeNameProperty]);
 
   useEffect(() => {
     if (!active || didLoad) return;
@@ -69,16 +77,24 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
     setLoadError('');
     void estimateContacts({ signal: controller.signal })
       .then(entries => { if (!controller.signal.aborted) setContacts(new Map(entries.map(entry => [entry.propertyId, entry]))); })
-      .catch(() => { if (!controller.signal.aborted) setLoadError('Could not load saved estimate emails and comments.'); });
+      .catch(() => { if (!controller.signal.aborted) setLoadError('Could not load saved estimate contacts.'); });
     return () => controller.abort();
   }, [active, attempt, didLoad]);
 
   const rows = useMemo(() => properties.map(({ id, name, contacts: propertyContacts }) => {
     const saved = contacts?.get(id);
-    return { id, name, emails: saved?.emails ?? defaultEmail(propertyContacts), comment: saved?.comment ?? '' };
+    const emails = saved?.emails ?? defaultEmail(propertyContacts);
+    const contactNames = new Map(propertyContacts.map(({ contact }) => [
+      contact.email?.trim().toLowerCase(), [contact.firstName, contact.lastName].filter(Boolean).join(' ').trim(),
+    ]));
+    const recipients = emails.split('\n').filter(Boolean).map(email => ({
+      email,
+      name: saved?.recipientNames?.[email.toLowerCase()] ?? contactNames.get(email.toLowerCase()) ?? '',
+    }));
+    return { id, name, emails, recipients, names: recipients.map(recipient => recipient.name).join('\n'), comment: saved?.comment ?? '' };
   }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)), [contacts, properties]);
   const query = normalize(search.trim());
-  const filtered = rows.filter(row => normalize(`${row.name} ${row.emails} ${row.comment}`).includes(query));
+  const filtered = rows.filter(row => normalize(`${row.name} ${row.names} ${row.emails} ${row.comment}`).includes(query));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * pageSize;
@@ -95,7 +111,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
 
   function move(cell: Cell, key: string, reverse = false) {
     const row = filtered.findIndex(item => item.id === cell.propertyId);
-    const column = cell.field === 'emails' ? 0 : 1;
+    const column = columns.findIndex(({ field }) => field === cell.field);
     if (key === 'Tab') {
       const index = row * columns.length + column + (reverse ? -1 : 1);
       const target = filtered[Math.floor(index / columns.length)];
@@ -104,16 +120,22 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
       return true;
     }
     const nextRow = key === 'ArrowUp' ? row - 1 : key === 'ArrowDown' || key === 'Enter' ? row + 1 : row;
-    const nextField = key === 'ArrowLeft' ? 'emails' : key === 'ArrowRight' ? 'comment' : cell.field;
+    const nextColumn = key === 'ArrowLeft' ? Math.max(0, column - 1) : key === 'ArrowRight' ? Math.min(columns.length - 1, column + 1) : column;
     if (!filtered[nextRow]) return false;
-    focusCell({ propertyId: filtered[nextRow].id, field: nextField });
+    focusCell({ propertyId: filtered[nextRow].id, field: columns[nextColumn].field });
     return true;
   }
 
   function startEdit(cell: Cell, value: string) {
-    if (!editable || savingRef.current) return;
+    if (!editable || savingRef.current || nameDraft) return;
     setSelection(cell);
     setSaveError('');
+    if (cell.field === 'names') {
+      const recipients = rows.find(row => row.id === cell.propertyId)?.recipients;
+      if (!recipients?.length) return;
+      setNameDraft({ propertyId: cell.propertyId, values: Object.fromEntries(recipients.map(recipient => [recipient.email, recipient.name])) });
+      return;
+    }
     setEditing({ ...cell, value });
     requestAnimationFrame(() => {
       editor.current?.focus();
@@ -154,6 +176,21 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
     }
   }
 
+  function closeNameEditor(cell: Cell) {
+    setNameDraft(null);
+    setSaveError('');
+    focusCell(cell);
+  }
+
+  async function saveNames(cell: Cell) {
+    if (!nameDraft) return;
+    const recipients = rows.find(row => row.id === cell.propertyId)?.recipients ?? [];
+    const names = Object.fromEntries(recipients
+      .filter(({ email, name }) => (nameDraft.values[email] ?? '').trim() !== name)
+      .map(({ email }) => [email, nameDraft.values[email] ?? '']));
+    if (!Object.keys(names).length || await save([{ ...cell, value: JSON.stringify(names) }])) closeNameEditor(cell);
+  }
+
   function handleKey(event: KeyboardEvent<HTMLTableCellElement>, cell: Cell, value: string) {
     if (event.target !== event.currentTarget) return;
     if (event.key.startsWith('Arrow') || event.key === 'Tab') {
@@ -169,6 +206,13 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
     if (!editable || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
+      if (cell.field === 'names') {
+        const recipients = rows.find(row => row.id === cell.propertyId)?.recipients ?? [];
+        if (recipients.some(recipient => recipient.name)) {
+          void save([{ ...cell, value: JSON.stringify(Object.fromEntries(recipients.map(({ email }) => [email, '']))) }]);
+        }
+        return;
+      }
       if (value) void save([{ ...cell, value: '' }]);
     } else if (event.key === 'Enter' || event.key === 'F2' || event.key.length === 1) {
       event.preventDefault();
@@ -177,7 +221,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   }
 
   function copy(event: ClipboardEvent<HTMLTableCellElement>, cell: Cell, value: string, isCut: boolean) {
-    if (event.target !== event.currentTarget || (isCut && !editable)) return;
+    if (event.target !== event.currentTarget || (isCut && (!editable || cell.field === 'names'))) return;
     event.preventDefault();
     event.clipboardData.setData('text/plain', value);
     cut.current = null;
@@ -186,13 +230,15 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
       event.clipboardData.setData(moveClipboardType, token);
       const saved = contacts?.get(cell.propertyId);
       const expectedValue = cell.field === 'emails' ? saved?.emails ?? null : saved?.comment ?? '';
-      cut.current = { ...cell, value, token, expectedValue };
+      const recipients = cell.field === 'emails' ? rows.find(row => row.id === cell.propertyId)?.recipients : undefined;
+      const recipientNames = recipients ? Object.fromEntries(recipients.filter(recipient => recipient.name).map(({ email, name }) => [email, name])) : undefined;
+      cut.current = { ...cell, value, token, expectedValue, recipientNames };
       setStatus('Choose another cell in the same column and paste to move the value.');
     }
   }
 
   async function paste(event: ClipboardEvent<HTMLTableCellElement>, cell: Cell) {
-    if (event.target !== event.currentTarget || !editable) return;
+    if (event.target !== event.currentTarget || !editable || cell.field === 'names') return;
     event.preventDefault();
     const value = event.clipboardData.getData('text/plain').replace(/\r\n/g, '\n');
     if (!value) return;
@@ -205,6 +251,9 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
       if (cell.propertyId === source.propertyId) return;
       if (await save([
         { ...cell, value },
+        ...(source.recipientNames && Object.keys(source.recipientNames).length
+          ? [{ ...cell, field: 'names' as const, value: JSON.stringify(source.recipientNames) }]
+          : []),
         { propertyId: source.propertyId, field: source.field, value: '', expectedValue: source.expectedValue },
       ])) cut.current = null;
       return;
@@ -214,7 +263,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
 
   return <>
     <div className="opportunity-estimate-email-toolbar">
-      <SearchField ref={searchInput} aria-label="Search properties, estimate emails or comments" placeholder="Search property, email or comment" value={search} onChange={event => {
+      <SearchField ref={searchInput} aria-label="Search by property, name, email or comment" placeholder="Search property, name, email or comment" value={search} onChange={event => {
         setSearch(event.target.value);
         setPage(1);
       }} />
@@ -234,17 +283,33 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
               const value = row[field];
               const isSelected = selected?.propertyId === row.id && selected.field === field;
               const edit = editing && cellKey(editing) === key ? editing : null;
+              const names = field === 'names' && nameDraft?.propertyId === row.id ? nameDraft : null;
               return <td key={field} role="gridcell" tabIndex={isSelected ? 0 : -1} aria-selected={isSelected}
                 ref={element => { if (element) cells.current.set(key, element); else cells.current.delete(key); }}
                 onFocus={() => setSelection(cell)}
-                onClick={event => { if (event.target === event.currentTarget || !edit) event.currentTarget.focus(); }}
-                onDoubleClick={() => { if (!edit) startEdit(cell, value); }}
+                onClick={event => { if (event.target === event.currentTarget || (!edit && !names)) event.currentTarget.focus(); }}
+                onDoubleClick={() => { if (!edit && !names) startEdit(cell, value); }}
                 onKeyDown={event => handleKey(event, cell, value)}
                 onCopy={event => copy(event, cell, value, false)}
                 onCut={event => copy(event, cell, value, true)}
                 onPaste={event => void paste(event, cell)}
               >
-                {edit ? <textarea ref={editor} aria-label={`${label} for ${row.name}`} placeholder={field === 'emails' ? 'Separate emails with commas or new lines' : undefined} value={edit.value} rows={3} maxLength={5000} readOnly={saving}
+                {names ? <form className="estimate-recipient-names" onSubmit={event => { event.preventDefault(); void saveNames(cell); }} onKeyDown={event => {
+                  if (event.key === 'Escape' && !savingRef.current) {
+                    event.preventDefault();
+                    closeNameEditor(cell);
+                  }
+                }}>
+                  {row.recipients.map(({ email }, index) => <label key={email}>
+                    <span>{email}</span>
+                    <input ref={index === 0 ? firstNameInput : undefined} aria-label={`Nombre — ${email}`} value={names.values[email] ?? ''} maxLength={200} readOnly={saving}
+                      onChange={event => setNameDraft({ ...names, values: { ...names.values, [email]: event.target.value } })} />
+                  </label>)}
+                  <div className="estimate-recipient-name-actions">
+                    <button type="submit" className="opportunities-button opportunities-button-primary" disabled={saving}>Save</button>
+                    <button type="button" className="opportunities-button opportunities-button-secondary" disabled={saving} onClick={() => closeNameEditor(cell)}>Cancel</button>
+                  </div>
+                </form> : edit ? <textarea ref={editor} aria-label={`${label} for ${row.name}`} placeholder={field === 'emails' ? 'Separate emails with commas or new lines' : undefined} value={edit.value} rows={3} maxLength={5000} readOnly={saving}
                   onChange={event => setEditing({ ...edit, value: event.target.value })}
                   onBlur={() => void finishEdit(edit, value)}
                   onKeyDown={event => {
@@ -260,8 +325,10 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
                     }
                   }}
                 /> : <div className="estimate-contact-cell-value">
-                  <span className={value ? 'estimate-contact-value' : 'opportunity-estimate-email-missing'}>{value || (field === 'emails' ? 'No email on file' : '')}</span>
-                  {editable && <button type="button" className="estimate-contact-edit" tabIndex={-1} aria-label={`Edit ${label} for ${row.name}`} onClick={event => {
+                  {field === 'names' && row.recipients.length ? <span className="estimate-recipient-name-list">
+                    {row.recipients.map(recipient => <span key={recipient.email} title={recipient.email} className={recipient.name ? undefined : 'opportunity-estimate-email-missing'}>{recipient.name || 'No name on file'}</span>)}
+                  </span> : <span className={value ? 'estimate-contact-value' : 'opportunity-estimate-email-missing'}>{value || (field === 'emails' ? 'No email on file' : '')}</span>}
+                  {editable && (field !== 'names' || row.recipients.length > 0) && <button type="button" className="estimate-contact-edit" tabIndex={-1} aria-label={`Edit ${label} for ${row.name}`} onClick={event => {
                     event.stopPropagation();
                     startEdit(cell, value);
                   }}><WorkspaceIcon name="edit" /></button>}
@@ -269,7 +336,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
               </td>;
             })}
           </tr>)}
-          {!visible.length && <tr><td colSpan={3} className="opportunities-empty">
+          {!visible.length && <tr><td colSpan={columns.length + 1} className="opportunities-empty">
             {loading ? 'Loading properties…' : loadFailed ? 'Could not load properties.' : query ? 'No properties match your search.' : 'No properties in the directory.'}
           </td></tr>}
         </tbody>

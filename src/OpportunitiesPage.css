@@ -31,7 +31,9 @@
 .opportunity-estimate-email-toolbar .workspace-search { width: min(360px, 100%); }
 .estimate-contact-grid-help { margin: 0 0 12px; color: #52627b; font-size: 12px; }
 .opportunity-estimate-email-table thead th { white-space: normal; }
-.opportunity-estimate-email-table thead th:first-child { width: 28%; }
+.opportunity-estimate-email-table thead th:first-child { width: 23%; }
+.opportunity-estimate-email-table thead th:nth-child(2) { width: 22%; }
+.opportunity-estimate-email-table thead th:nth-child(3) { width: 28%; }
 .opportunity-estimate-email-table tbody th {
   border-bottom: 1px solid #edf0f5;
   background: transparent;
@@ -89,6 +91,21 @@
   font: inherit;
 }
 .estimate-contact-value { white-space: pre-wrap; }
+.estimate-recipient-name-list { display: grid; min-width: 0; }
+.estimate-recipient-names { display: grid; gap: 8px; }
+.estimate-recipient-names label { display: grid; gap: 3px; color: #52627b; }
+.estimate-recipient-names input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #aac8f7;
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: #243553;
+  font: inherit;
+}
+.estimate-recipient-name-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.estimate-recipient-name-actions .opportunities-button { min-height: 30px; padding: 4px 8px; font-size: 12px; }
 .opportunity-estimate-email-missing { color: #60708a; }
 .estimate-contact-save-status { margin-inline-end: auto; }
 .opportunities-page .opportunities-header .area-eyebrow { color: #0866ff; font-size: 12px; font-weight: 650; letter-spacing: 0; }
