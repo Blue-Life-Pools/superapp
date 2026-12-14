@@ -199,7 +199,7 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
       if (amount) { grandTotal = Number(amount[1].replace(/,/g, '')); complete(); }
       continue;
     }
-    const header = line.match(/^(.*?)\s*\(([A-Z0-9][A-Z0-9 -]*)\)\s*$/);
+    const header = line.match(/^(.*?)\s*\(([A-Z0-9][A-Z0-9 -]*|[0-9a-fA-F]{7})\)\s*$/);
     if (header && !line.includes('$')) {
       lastDetailUsage = null;
       if (current) complete();
