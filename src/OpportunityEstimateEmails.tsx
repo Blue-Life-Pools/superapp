@@ -50,6 +50,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   const [page, setPage] = useState(1);
   const [contacts, setContacts] = useState<Map<string, SavedContact> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [status, setStatus] = useState('');
@@ -64,7 +65,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   const firstNameInput = useRef<HTMLInputElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const didLoad = contacts !== null;
-  const editable = canEdit && didLoad;
+  const editable = canEdit && didLoad && !refreshing && !loadError;
   const activeNameProperty = nameDraft?.propertyId;
 
   useLayoutEffect(() => {
@@ -72,14 +73,16 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
   }, [activeNameProperty]);
 
   useEffect(() => {
-    if (!active || didLoad) return;
+    if (!active) return;
     const controller = new AbortController();
     setLoadError('');
+    setRefreshing(true);
     void estimateContacts({ signal: controller.signal })
       .then(entries => { if (!controller.signal.aborted) setContacts(new Map(entries.map(entry => [entry.propertyId, entry]))); })
-      .catch(() => { if (!controller.signal.aborted) setLoadError('Could not load saved estimate contacts.'); });
+      .catch(() => { if (!controller.signal.aborted) setLoadError('Could not load saved estimate contacts.'); })
+      .finally(() => { if (!controller.signal.aborted) setRefreshing(false); });
     return () => controller.abort();
-  }, [active, attempt, didLoad]);
+  }, [active, attempt]);
 
   const rows = useMemo(() => properties.map(({ id, name, contacts: propertyContacts }) => {
     const saved = contacts?.get(id);
@@ -271,7 +274,7 @@ export function OpportunityEstimateEmails({ properties, loading, loadFailed, act
     {editable && <p id="estimate-contact-grid-help" className="estimate-contact-grid-help">Use the arrow keys to move, Enter to edit, or Delete to clear. Cut and paste to move a value within a column.</p>}
     {loadError && <p className="opportunities-message opportunities-error" role="alert">{loadError}<button type="button" onClick={() => setAttempt(value => value + 1)}>Retry</button></p>}
     {saveError && <p className="opportunities-message opportunities-error" role="alert">{saveError}</p>}
-    <div className="opportunities-table-wrap" aria-busy={loading || (active && !didLoad && !loadError)}>
+    <div className="opportunities-table-wrap" aria-busy={loading || (active && (refreshing || (!didLoad && !loadError)))}>
       <table role="grid" aria-label="Estimate contacts" aria-describedby={editable ? 'estimate-contact-grid-help' : undefined} aria-readonly={!editable} className="opportunities-table opportunity-estimate-email-table">
         <thead><tr><th scope="col">Property</th>{columns.map(({ field, label }) => <th scope="col" key={field}>{label}</th>)}</tr></thead>
         <tbody>
