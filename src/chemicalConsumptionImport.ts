@@ -80,7 +80,9 @@ export function pdfTextLines(items: Array<{ str: string; transform: number[] }>)
     const header = items.filter((item) => item.str.trim() === 'Tech' && item.transform[5] > y).sort((a, b) => a.transform[5] - b.transform[5])[0];
     if (!header) return null;
     const headerX = (label: RegExp) => items.find((item) => label.test(item.str.trim()) && Math.abs(item.transform[5] - header.transform[5]) < 9)?.transform[4];
-    const tech = header.transform[4], body = headerX(/^Body of(?: Water)?$/), chemical = headerX(/^Chemical$/);
+    const tech = header.transform[4], chemical = headerX(/^Chemical$/);
+    // A narrow printed table can split "Body of Water" across three lines.
+    const body = headerX(/^Body of(?: Water)?$/) ?? headerX(/^of$/);
     const dosage = headerX(/^Dosage$/), cost = headerX(/^Cost$/), price = headerX(/^Price(?: w\/)?$/);
     return [body, chemical, dosage, cost, price].every((x) => x !== undefined)
       ? [tech - 2, body! - 2, chemical! - 2, (chemical! + dosage!) / 2, (dosage! + cost!) / 2, (cost! + price!) / 2] : null;
@@ -186,7 +188,11 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
     rowDetails.set(finished, finishedDetails);
   };
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+    let line = lines[i];
+    // Long customer codes can wrap inside the parentheses in narrow PDFs.
+    if (/^[^\t$()]+\([A-Z0-9][A-Z0-9 -]*$/i.test(line) && /^[A-Z0-9 -]+\)$/i.test(lines[i + 1] || '')) {
+      line = `${line.trim()} ${lines[++i].trim()}`;
+    }
     if (/Grand Total for/i.test(line)) {
       if (!current) warnings.push(`${line.replace(/Grand Total for/i, '').split('(')[0].trim()}: the property header could not be identified and was excluded from the import.`);
       totalPending = true;
@@ -242,6 +248,8 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
       lastDetailUsage = line.includes('\t') ? null : usage;
       continue;
     }
+    // A service visit that could not be decoded must never be counted as a product subtotal.
+    if (/^\d{1,2}\/\d{1,2}\/\d{4}\s/.test(line)) continue;
     const summary = line.match(/^(.+?)\s+([\d,]+(?:\.\d+)?\s*[¼½¾]?|[¼½¾])\s+(\S+)\s+\(?\$([\d,]+\.\d{2})\)?\s+\$[\d,.]+/);
     if (!summary) continue;
     const [, name, quantity, unit, cost] = summary;

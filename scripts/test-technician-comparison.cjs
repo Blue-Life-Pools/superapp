@@ -53,6 +53,25 @@ assert.ok(lines.includes('10/2/2026\tMiguel Morales\t1. main Pool\tLiquid Chlori
 const secondHeaders = [item('Tech', 145, 300), item('Body of Water', 230, 300), item('Chemical', 320, 300), item('Dosage', 480, 300), item('Cost', 614, 300), item('Price', 652, 300)];
 const secondTable = pdfTextLines([...headers, ...detailItems('Miguel', 'Pool', 'Tabs', '1', '1.00', 500), item('Morales', 125, 485), ...secondHeaders, item('10/3/2026', 52, 260), item('Nelson', 145, 260), item('Pool', 230, 260), item('Tabs', 320, 260), item('1 Qty', 510, 260), item('($1.00)', 604, 260), item('$0.00', 652, 260), item('Belauzaran', 145, 245)]);
 assert.ok(secondTable.includes('10/3/2026\tNelson Belauzaran\tPool\tTabs\t1 Qty\t($1.00)\t$0.00'), 'Each table on the page uses its own column positions');
+const narrowHeaders = [headers[0], item('Body', 198, 565), item('of', 198, 550), item('Water', 198, 535), ...headers.slice(2)];
+const narrowLines = pdfTextLines([...narrowHeaders, ...detailItems('Miguel', 'Spa', 'Liquid', '2½', '4.53', 500), item('Morales', 125, 485), item('Chlorine', 267, 485)]);
+const narrowReport = parseSkimmerDosages([
+  '10/1/2026 - 10/31/2026', 'Example (ABC12345 -', 'XYZ67890)', '123 Main St',
+  ...narrowLines, 'Liquid Chlorine 2½ GAL ($4.53) $0.00', 'Grand Total for Example ($4.53)',
+], 'narrow.pdf');
+assert.equal(narrowReport.rows[0].propertyName, 'Example');
+assert.equal(narrowReport.rows[0].code, 'ABC12345 - XYZ67890');
+assert.equal(narrowReport.rows[0].addressLine1, '123 Main St');
+assert.deepEqual(narrowReport.rows[0].chemicals[0].technicians, [{ name: 'Miguel Morales', quantity: 2.5, cost: 4.53, serviceDates: ['2026-10-02'] }]);
+assert.deepEqual(narrowReport.warnings, []);
+const unreadVisit = parseSkimmerDosages([
+  '10/1/2026 - 10/31/2026', 'Example (ABC12345)',
+  '10/2/2026 Miguel Spa Liquid 2½ GAL ($4.53) $0.00',
+  'Liquid Chlorine 2½ GAL ($4.53) $0.00', 'Grand Total for Example ($4.53)',
+], 'unread-visit.pdf');
+assert.equal(unreadVisit.rows[0].chemicals.length, 1, 'Unrecognized service detail must not be treated as a product subtotal');
+assert.equal(unreadVisit.rows[0].chemicals[0].cost, 4.53);
+assert.deepEqual(unreadVisit.warnings, ['Example: incomplete technician breakdown for Liquid Chlorine.']);
 const parsed = parseSkimmerDosages(['10/1/2026 - 10/31/2026', 'Example (ABC12345)', ...lines, 'Liquid Chlorine 7½ GAL ($13.58) $0.00', 'Grand Total for Example ($13.58)'], 'example.pdf');
 assert.deepEqual(parsed.rows[0].chemicals[0].technicians, [{ name: 'Miguel Morales', quantity: 2.5, cost: 4.53, serviceDates: ['2026-10-02'] }, { name: 'Jose Lugo', quantity: 5, cost: 9.05, serviceDates: ['2026-10-02'] }]);
 const dosageAliases = parseSkimmerDosages([
