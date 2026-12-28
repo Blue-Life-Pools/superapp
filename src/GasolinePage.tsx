@@ -84,7 +84,7 @@ export function GasolinePage({ sidebar, userId, canEdit }: { sidebar: ReactNode;
     second.gallons - first.gallons || first.name.localeCompare(second.name),
   );
   const driver = drivers.find((entry) => entry.key === selectedDriver) ?? drivers[0];
-  const largestPurchases = driver?.purchases.filter(purchase => purchase.gallons > 0).sort((a, b) => b.gallons - a.gallons).slice(0, 3) ?? [];
+  const driverPurchases = [...(driver?.purchases ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 
   async function importHistory(purchases: FuelPurchase[], routes?: RoutePayload[]) {
     const result = await request<{ newPurchases: number; newRoutes: number }>('/import', {
@@ -176,16 +176,21 @@ export function GasolinePage({ sidebar, userId, canEdit }: { sidebar: ReactNode;
         {monthlyChart}
         {driver && <section className="gasoline-panel" aria-labelledby="gasoline-fill-ups">
           <div className="gasoline-section-header">
-            <h2 id="gasoline-fill-ups">Largest fill-ups</h2>
+            <h2 id="gasoline-fill-ups">Fuel transactions</h2>
             <label>Driver<select value={driver.key} onChange={(event) => setSelectedDriver(event.currentTarget.value)}>
               {drivers.map((entry) => <option key={entry.key} value={entry.key}>{entry.name}</option>)}
             </select></label>
           </div>
-          {largestPurchases.length ? <div className="gasoline-table-wrap">
+          <div className="gasoline-table-wrap">
             <table className="gasoline-table gasoline-purchases"><thead><tr><th scope="col">Date</th><th scope="col">City</th><th scope="col">Product</th><th scope="col">Gallons</th><th scope="col">Spending</th></tr></thead>
-              <tbody>{largestPurchases.map(purchase => <tr key={purchase.id}><td>{dayName.format(readDate(purchase.date))}</td><td>{purchase.city || '—'}</td><td>{purchase.product || '—'}</td><td>{quantities.format(purchase.gallons)}</td><td>{dollars.format(purchase.cents / 100)}</td></tr>)}</tbody>
+              <tbody>{driverPurchases.map(purchase => <tr key={purchase.id}><td>{dayName.format(readDate(purchase.date))}</td><td>{purchase.city || '—'}</td><td>{purchase.product || '—'}</td><td>{quantities.format(purchase.gallons)}</td><td>{dollars.format(purchase.cents / 100)}</td></tr>)}</tbody>
+              <tfoot><tr>
+                <th scope="row" colSpan={3}>Monthly total · {driver.charges} {driver.charges === 1 ? 'fill-up' : 'fill-ups'}</th>
+                <td>{quantities.format(driver.gallons)}</td>
+                <td>{dollars.format(driver.cents / 100)}</td>
+              </tr></tfoot>
             </table>
-          </div> : <p>No fill-ups recorded for this driver in the selected month.</p>}
+          </div>
         </section>}
         {summary.largestDistance >= 1000 && <p className="gasoline-message is-review"><WorkspaceIcon name="warning" />Verify odometer readings before comparing mileage. The report includes a reading of {quantities.format(summary.largestDistance)} miles between fill-ups.</p>}
       </>}

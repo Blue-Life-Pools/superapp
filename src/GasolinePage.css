@@ -72,8 +72,9 @@
 .gasoline-table { width: 100%; min-width: 650px; border-collapse: collapse; font-size: 13px; }
 .gasoline-purchases { min-width: 450px; }
 .gasoline-table :is(th, td) { padding: 9px; border-bottom: 1px solid var(--fuel-line); text-align: right; font-variant-numeric: tabular-nums; }
-.gasoline-table :is(th, td):first-child, .gasoline-purchases :is(th, td):nth-child(-n+3) { text-align: left; }
+.gasoline-table :is(th, td):first-child, .gasoline-purchases :is(thead, tbody) :is(th, td):nth-child(-n+3) { text-align: left; }
 .gasoline-table thead th { color: var(--fuel-muted); font-size: 12px; }
+.gasoline-purchases tfoot { background: #f1f5fa; font-weight: 700; }
 .gasoline-link { width: fit-content; border: 0; background: transparent; color: #075abc; padding: 3px 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
 .gasoline-link:hover { text-decoration: underline; }
 .gasoline-link:disabled { cursor: default; opacity: .55; }
