@@ -135,6 +135,18 @@ function skimmerDosageKey(name: string, unit: string) {
   return `${skimmerProductAliases[product] ?? product}|${skimmerUnitAliases[normalizedUnit] ?? normalizedUnit}`;
 }
 
+function skimmerAddressKey(address: string | undefined) {
+  return address?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+}
+
+function confirmedHomeAddress(row: ConsumptionImportRow) {
+  // Home keeps both Tradition service addresses under the client at 8445 Gardens Cir.
+  if (row.propertyName.toLowerCase() !== 'tradition at palm aire') return undefined;
+  const address = skimmerAddressKey(row.addressLine1?.replace(/\bcircle\b/i, 'Cir'));
+  if (address === '8445gardenscir' || address === '8460gardenscir') return '8445 Gardens Cir';
+  return undefined;
+}
+
 export function parseSkimmerDosages(lines: string[], sourceName: string): ConsumptionFile {
   const range = lines.join('\n').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (!range || range[1] !== range[4] || range[3] !== range[6]) throw new Error('The PDF must cover a single month.');
@@ -264,19 +276,25 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
   if (!rows.length) throw new Error('No properties with reconciled quantities and totals were found.');
   const grouped = new Map<string, ConsumptionImportRow[]>();
   for (const row of rows) {
-    const addressKey = row.addressLine1?.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const key = row.code ? /\s+-\s+/.test(row.code) ? `${row.code}|${addressKey}` : row.code : `${row.propertyName.toLowerCase()}|${addressKey}`;
+    const addressKey = skimmerAddressKey(row.addressLine1);
+    const homeAddress = confirmedHomeAddress(row);
+    const key = homeAddress
+      ? `${row.propertyName.toLowerCase()}|${skimmerAddressKey(homeAddress)}`
+      : row.code ? /\s+-\s+/.test(row.code) ? `${row.code}|${addressKey}` : row.code : `${row.propertyName.toLowerCase()}|${addressKey}`;
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
   const accepted: ConsumptionImportRow[] = [];
   for (const group of grouped.values()) {
-    if (group.length === 1) { accepted.push(group[0]); continue; }
+    const first = group[0];
+    const homeAddress = confirmedHomeAddress(first);
+    const target = homeAddress ? { ...first, addressLine1: homeAddress, code: undefined } : first;
+    if (group.length === 1) { accepted.push(target); continue; }
     const seen = new Set<string>();
     const completeDetails = group.every((row) => {
       const details = rowDetails.get(row)!;
       const reconciled = details.length > 0 && row.chemicals!.every((chemical) => Math.abs(chemical.quantity - (chemical.technicians || []).reduce((sum, usage) => sum + usage.quantity, 0)) < .0001 && Math.abs(chemical.cost - (chemical.technicians || []).reduce((sum, usage) => sum + usage.cost, 0)) <= .03);
       // Separate service-location totals can share visits; only an identical whole block is a duplicate.
-      const fingerprint = JSON.stringify([row.addressLine1?.toLowerCase().replace(/[^a-z0-9]/g, '') || '', [...details].sort()]);
+      const fingerprint = JSON.stringify([skimmerAddressKey(row.addressLine1), [...details].sort()]);
       const duplicate = seen.has(fingerprint);
       seen.add(fingerprint);
       return reconciled && !duplicate;
@@ -298,7 +316,7 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
         else chemical.technicians!.push({ ...usage });
       }
     }
-    accepted.push({ ...group[0], chemicals });
+    accepted.push({ ...target, chemicals });
   }
   if (!accepted.length) throw new Error('No properties without duplicates remain to import.');
   return { month, sourceName, rows: accepted, warnings: [...new Set(warnings)] };
