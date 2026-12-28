@@ -96,6 +96,9 @@ export function ChemicalConsumptionPanel() {
   const [pending, setPending] = useState<ConsumptionFile | null>(null);
   const [preview, setPreview] = useState<Preview[]>([]);
   const [replace, setReplace] = useState(false);
+  const orderedPreview = preview
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => Number(!!a.row.matchedProperty) - Number(!!b.row.matchedProperty));
   const periodTechnician = (item: Period) => item.technicianOverride || primaryTechnician(item.chemicals);
   const resolveTechnician = chemicalTechnicianResolver(dashboard.periods.map(periodTechnician));
   const technicianKey = (item: Period) => resolveTechnician(periodTechnician(item)).key || '__unassigned';
@@ -216,7 +219,29 @@ export function ChemicalConsumptionPanel() {
       <summary>Review {pending.warnings.length} import {pending.warnings.length === 1 ? 'warning' : 'warnings'}</summary>
       <ul>{pending.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
     </details>}
-    {pending && <section className="consumption-import-preview"><h3>Review import · {pending.month}</h3><p>{pending.sourceName} · {preview.filter((row) => row.matchedProperty).length} of {preview.length} properties matched.</p><div className="consumption-preview-list">{preview.map((row, index) => <label key={`${row.code || row.propertyName}-${index}`}><span>{row.propertyName}</span><select value={row.matchedProperty?.id || ''} disabled={busy} onChange={(event) => setPreview((current) => current.map((item, i) => i === index ? { ...item, matchedProperty: dashboard.properties.find((property) => property.id === event.target.value) || null } : item))}><option value="">Unmatched</option>{dashboard.properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</select></label>)}</div><label className="consumption-replace"><input type="checkbox" checked={replace} disabled={busy} onChange={(event) => setReplace(event.target.checked)} />Replace existing data for this month</label><div className="consumption-import-actions"><button type="button" className="primary-button" disabled={busy} onClick={() => void importFile()}>Confirm import</button><button type="button" className="secondary-button" disabled={busy} onClick={() => { setPending(null); setPreview([]); }}>Cancel</button></div></section>}
+    {pending && <section className="consumption-import-preview">
+      <h3>Review import ? {pending.month}</h3>
+      <p>{pending.sourceName} ? {preview.filter((row) => row.matchedProperty).length} of {preview.length} properties matched.</p>
+      <div className="consumption-preview-list">
+        {orderedPreview.map(({ row, index }) => (
+          <label key={`${row.code || row.propertyName}-${index}`}>
+            <span>{row.propertyName}</span>
+            <select value={row.matchedProperty?.id || ''} disabled={busy} onChange={(event) => {
+              const matchedProperty = dashboard.properties.find((property) => property.id === event.target.value) || null;
+              setPreview((current) => current.map((item, i) => i === index ? { ...item, matchedProperty } : item));
+            }}>
+              <option value="">Unmatched</option>
+              {dashboard.properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      <label className="consumption-replace"><input type="checkbox" checked={replace} disabled={busy} onChange={(event) => setReplace(event.target.checked)} />Replace existing data for this month</label>
+      <div className="consumption-import-actions">
+        <button type="button" className="primary-button" disabled={busy} onClick={() => void importFile()}>Confirm import</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={() => { setPending(null); setPreview([]); }}>Cancel</button>
+      </div>
+    </section>}
     <div className="consumption-kpis consumption-company-kpis"><ConsumptionMetric icon="pool" label="Properties with consumption" value={loading ? '—' : recordedPeriods.length} /><ConsumptionMetric icon="coins" label="Total recorded cost" value={loading ? '—' : money(importedCost)} /><ConsumptionMetric icon="warning" label="Chemical cost over 20%" value={loading ? '—' : overconsumption.length} alert={overconsumption.length > 0} /></div>
     {!loading && <section className="consumption-overview"><div className="consumption-overview-heading"><h2>Overconsumption</h2><span className="consumption-count-badge">{overconsumption.length} {overconsumption.length === 1 ? 'property' : 'properties'}</span></div>
       {missingFeeCount > 0 && <p className="consumption-empty">A monthly fee above $0 is needed to evaluate chemical costs for {missingFeeCount} {missingFeeCount === 1 ? 'property' : 'properties'} with recorded consumption.</p>}
