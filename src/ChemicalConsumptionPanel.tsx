@@ -16,7 +16,7 @@ type Property = { id: string; name: string; code: string | null; lifecycleStatus
 type Chemical = ConsumptionChemical & { expectedMin: number | null; expectedMax: number | null; status: string; expectedQuantity?: number; expectedMean?: number; historicalMean?: number; historicalMonths?: number; historicalFactor?: number; excludedMonths?: number[]; seasonal?: boolean; excessQuantity?: number | null; excessPercent?: number | null; referenceSource?: string | null };
 type Period = { technicianOverride?: string | null; month?: string; propertyId: string; monthlyFee: number | null; feeSource: string | null; sourceName: string | null; budgetPercent?: number | null; seasonFactor?: number; references?: Array<{ name: string; unit: string; min?: number; max?: number }>; chemicals: Chemical[]; totalCost: number; costPercent: number | null; allocation: { basis: string; totalGallons: number | null; unallocatedFee: number; unallocatedCost: number; bodies: Array<Body & { share: number; monthlyFee: number | null; chemicalCost: number; costPercent: number | null; chemicals: Chemical[] }> } };
 type RecurringOverconsumption = { propertyId: string; propertyName: string; months: number; followUpCount?: number; resolved?: boolean; entries: Array<{ month: string; chemicalName: string; unit: string; quantity: number; threshold: number; excessPercent: number }> };
-export type Dashboard = { properties: Property[]; periods: Period[]; overconsumptionMonthCounts?: Record<string, number>; recurringOverconsumption?: RecurringOverconsumption[]; followUpCounts?: Record<string, number>; leakFollowUpPropertyIds?: string[]; history?: { year: number; matchedProperties: number; unmatchedProperties: number; preliminary: boolean } };
+export type Dashboard = { properties: Property[]; periods: Period[]; overconsumptionMonthCounts?: Record<string, number>; recurringOverconsumption?: RecurringOverconsumption[]; followUpCounts?: Record<string, number>; leakFollowUpPropertyIds?: string[]; leakHistoryMonths?: Record<string, string[]>; history?: { year: number; matchedProperties: number; unmatchedProperties: number; preliminary: boolean } };
 type Preview = ConsumptionImportRow & { matchedProperty: { id: string; name: string } | null; status: string; existing: boolean };
 type FollowUpComment = { id: string; authorName: string; body: string; tags: string[]; occurredAt: string };
 
@@ -59,14 +59,14 @@ function ConsumptionMetric({ icon, label, value, hint, action, alert = false }: 
   return <article className={`consumption-metric${alert ? ' consumption-metric-alert' : ''}`}><WorkspaceIcon name={icon} /><div><span>{label}</span><strong>{value}</strong>{hint && <small>{hint}</small>}{action}</div></article>;
 }
 
-function PropertyNotes({ propertyId }: { propertyId: string }) {
+function PropertyNotes({ propertyId, followUpCount }: { propertyId: string; followUpCount: number }) {
   const [comments, setComments] = useState<FollowUpComment[]>([]);
   const [body, setBody] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void request<FollowUpComment[]>(`/${propertyId}/follow-up`).then(setComments).catch((cause) => setError((cause as Error).message)); }, [propertyId]);
+  useEffect(() => { void request<FollowUpComment[]>(`/${propertyId}/follow-up`).then(setComments).catch((cause) => setError((cause as Error).message)); }, [propertyId, followUpCount]);
   async function add() {
     if (!body.trim()) return;
     setBusy(true); setError('');
@@ -80,6 +80,7 @@ function PropertyNotes({ propertyId }: { propertyId: string }) {
 export function ChemicalConsumptionPanel() {
   const [month, setMonth] = useState(() => chemicalReportMonth());
   const [technicianFilter, setTechnicianFilter] = useState('');
+  const [leaksOnly, setLeaksOnly] = useState(false);
   const [dashboard, setDashboard] = useState<Dashboard>({ properties: [], periods: [] });
   const [trendDashboard, setTrendDashboard] = useState<Dashboard>({ properties: [], periods: [] });
   const [propertyId, setPropertyId] = useState('');
@@ -155,6 +156,24 @@ export function ChemicalConsumptionPanel() {
     } catch (cause) { setError((cause as Error).message); setMessage(''); }
     finally { setBusy(false); }
   }
+  async function setLeakMarker(id: string, marked: boolean) {
+    setBusy(true);
+    setError('');
+    try {
+      const saved = await request<{ marked: boolean; months: string[]; changed: boolean }>(`/${id}/${month}/leak-marker`, { ...post({ marked }), method: 'PATCH' });
+      setDashboard((current) => {
+        const markers = (current.leakFollowUpPropertyIds ?? []).filter((propertyId) => propertyId !== id);
+        if (saved.marked) markers.push(id);
+        return {
+          ...current,
+          leakFollowUpPropertyIds: markers,
+          leakHistoryMonths: { ...current.leakHistoryMonths, [id]: saved.months },
+          followUpCounts: { ...current.followUpCounts, [id]: (current.followUpCounts?.[id] ?? 0) + Number(saved.changed) },
+        };
+      });
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(false); }
+  }
   async function importFile() {
     if (!pending) return;
     setBusy(true); setError('');
@@ -208,6 +227,10 @@ export function ChemicalConsumptionPanel() {
   const evaluatedPeriods = recordedPeriods.filter((item) => (item.monthlyFee ?? 0) > 0);
   const missingFeeCount = recordedPeriods.length - evaluatedPeriods.length;
   const overconsumption = evaluatedPeriods.filter((item) => (item.costPercent || 0) > 20).map((item) => ({ period: item, propertyName: dashboard.properties.find((property) => property.id === item.propertyId)?.name || item.propertyId, technician: periodTechnician(item) })).sort((a, b) => (b.period.costPercent || 0) - (a.period.costPercent || 0) || a.propertyName.localeCompare(b.propertyName));
+  const leakMarkers = new Set(dashboard.leakFollowUpPropertyIds);
+  const visibleOverconsumption = leaksOnly
+    ? overconsumption.filter(({ period }) => leakMarkers.has(period.propertyId))
+    : overconsumption;
   const reportTechnician = period ? period.technicianOverride || primaryTechnician(period.chemicals) : '';
 
   return <section className="consumption-panel consumption-dashboard" aria-label="Property consumption" aria-busy={loading}>
@@ -243,16 +266,34 @@ export function ChemicalConsumptionPanel() {
       </div>
     </section>}
     <div className="consumption-kpis consumption-company-kpis"><ConsumptionMetric icon="pool" label="Properties with consumption" value={loading ? '—' : recordedPeriods.length} /><ConsumptionMetric icon="coins" label="Total recorded cost" value={loading ? '—' : money(importedCost)} /><ConsumptionMetric icon="warning" label="Chemical cost over 20%" value={loading ? '—' : overconsumption.length} alert={overconsumption.length > 0} /></div>
-    {!loading && <section className="consumption-overview"><div className="consumption-overview-heading"><h2>Overconsumption</h2><span className="consumption-count-badge">{overconsumption.length} {overconsumption.length === 1 ? 'property' : 'properties'}</span></div>
+    {!loading && <section className="consumption-overview">
+      <div className="consumption-overview-heading">
+        <h2>Overconsumption</h2>
+        <span className="consumption-count-badge">{visibleOverconsumption.length} {visibleOverconsumption.length === 1 ? 'property' : 'properties'}</span>
+        <label className="consumption-leak-filter">Leak status
+          <select value={leaksOnly ? 'leaks' : 'all'} onChange={(event) => setLeaksOnly(event.currentTarget.value === 'leaks')}>
+            <option value="all">All properties</option>
+            <option value="leaks">Leaks only</option>
+          </select>
+        </label>
+      </div>
       {missingFeeCount > 0 && <p className="consumption-empty">A monthly fee above $0 is needed to evaluate chemical costs for {missingFeeCount} {missingFeeCount === 1 ? 'property' : 'properties'} with recorded consumption.</p>}
-      {!recordedPeriods.length ? <p className="consumption-empty">{technicianFilter ? 'No consumption recorded for this technician in the selected month.' : 'No consumption recorded for this month. Upload a Skimmer PDF to evaluate chemical cost.'}</p> : !overconsumption.length ? evaluatedPeriods.length > 0 && <p className="consumption-empty">No evaluated property has chemical cost above 20% of its monthly fee.</p> : <div className="consumption-overage-table-wrap">
+      {!recordedPeriods.length ? <p className="consumption-empty">{technicianFilter ? 'No consumption recorded for this technician in the selected month.' : 'No consumption recorded for this month. Upload a Skimmer PDF to evaluate chemical cost.'}</p> : !overconsumption.length ? evaluatedPeriods.length > 0 && <p className="consumption-empty">No evaluated property has chemical cost above 20% of its monthly fee.</p> : !visibleOverconsumption.length ? <p className="consumption-empty">No properties with overconsumption have a leak marker for this month.</p> : <div className="consumption-overage-table-wrap">
         <table className="consumption-overage-table">
           <thead><tr><th scope="col">Property</th><th scope="col">Chemical cost</th><th scope="col">Monthly fee</th><th scope="col">% of fee</th><th scope="col">Technician</th><th scope="col">Months over 20%</th></tr></thead>
-          <tbody>{overconsumption.map(({ period: item, propertyName, technician }) => {
+          <tbody>{visibleOverconsumption.map(({ period: item, propertyName, technician }) => {
             const property = dashboard.properties.find((entry) => entry.id === item.propertyId)!;
+            const leakMarked = leakMarkers.has(item.propertyId);
+            const leakMonths = dashboard.leakHistoryMonths?.[item.propertyId] ?? [];
+            const leakAction = leakMarked ? 'Remove leak marker' : 'Mark leak';
             return <tr key={item.propertyId}>
               <th scope="row"><button type="button" onClick={() => { setPropertyId(item.propertyId); setSearch(propertyName); }}>{propertyName}</button>
-                {dashboard.leakFollowUpPropertyIds?.includes(item.propertyId) && <span className="consumption-leak-marker" role="img" aria-label="Leak report or estimate documented" title="Leak report or estimate documented"><WorkspaceIcon name="drop" /></span>}
+                <button type="button" className="consumption-leak-marker" aria-label={`Leak marker for ${propertyName}`}
+                  aria-pressed={leakMarked} disabled={busy}
+                  title={[leakAction, leakMonths.length ? `Leak history: ${leakMonths.join(', ')}` : ''].filter(Boolean).join(' · ')}
+                  onClick={() => void setLeakMarker(item.propertyId, !leakMarked)}>
+                  {leakMarked ? <WorkspaceIcon name="drop" /> : 'Mark leak'}
+                </button>
                 {inactiveLabel(property) && <small className="consumption-inactive-badge">{inactiveLabel(property)}</small>}<small>All chemicals · {dashboard.followUpCounts?.[item.propertyId] || 0} notes</small></th>
               <td className="consumption-excess">{money(item.totalCost)}</td>
               <td>{money(item.monthlyFee)}</td>
@@ -276,7 +317,7 @@ export function ChemicalConsumptionPanel() {
         </form>}
       </details>{period ? <div className="consumption-property-columns"><section className="consumption-property-chemicals"><h3>Chemical consumption</h3><div className="consumption-chemical-list">{period.chemicals.map((chemical) => { const usage = technicianUsage(chemical); return <article key={`${chemical.name}-${chemical.unit}`} className="consumption-chemical consumption-recorded"><div className="consumption-chemical-summary"><WorkspaceIcon name="chemicals" /><div><strong>{englishChemicalName(chemical.name)}</strong><span>{quantity(chemical.quantity)} {chemical.unit} · {money(chemical.cost)}</span></div></div><details className="consumption-chemical-details"><summary>Usage details</summary><p>Current month only. Technician distribution is based on the number of usage entries; tank refills are not used to identify the pool technician.</p>{!!usage.length && <div className="consumption-technician-split">{usage.map((item) => <p key={item.name}><strong>{item.name.toLowerCase().includes('georky') ? `${item.name} (tank refill)` : item.name}:</strong> {quantity(item.quantity)} {chemical.unit} · {money(item.cost)} · {item.occurrences} usage {item.occurrences === 1 ? 'entry' : 'entries'}</p>)}</div>}</details></article>; })}</div></section><section className="consumption-property-allocation"><h3>Allocation by water body</h3>{(period.allocation.unallocatedFee > 0 || period.allocation.unallocatedCost > 0) && <p className="consumption-error">Unallocated: monthly fee {money(period.allocation.unallocatedFee)}, chemicals {money(period.allocation.unallocatedCost)}.</p>}<div className="consumption-body-list">{period.allocation.bodies.map((body) => <article key={body.id}><div className="consumption-body-content"><header><WorkspaceIcon name="pool" /><div><h4>{body.name}</h4><small>{body.gallons ? `${quantity(body.gallons)} GAL` : 'Volume not recorded'} · {percent(body.share * 100)}</small><small>{sizeLabel[body.size || ''] || body.type.replaceAll('_', ' ').toLowerCase()}</small></div></header><dl><div><dt>Monthly fee</dt><dd>{money(body.monthlyFee)}</dd></div><div><dt>Chemical cost</dt><dd>{money(body.chemicalCost)}</dd></div><div><dt>% of monthly fee</dt><dd>{percent(body.costPercent)}</dd></div></dl></div><details><summary>Estimated quantities by chemical</summary>{body.chemicals.map((chemical) => <p key={`${chemical.name}-${chemical.unit}`}><strong>{englishChemicalName(chemical.name)}</strong><span>{quantity(chemical.quantity)} {chemical.unit} · {money(chemical.cost)}</span></p>)}</details></article>)}</div><details className="consumption-allocation-method"><summary>Allocation method</summary><p>{period.allocation.basis === 'GALLONS' ? `Proportional to ${quantity(period.allocation.totalGallons!)} recorded gallons.` : 'Equal shares for pools; one pool and one spa use 80% / 20%; mixed pools and fountains use pool size and body-type references, splitting each unknown fountain equally.'} Chemical quantities and costs are estimates allocated from the property total.</p></details></section></div> : <p className="consumption-empty">Upload a Skimmer report and save the monthly fee to view this property\'s analysis.</p>}</>}
     {selectedProperty && <DisinfectionTrend key={selectedProperty.id} periods={trendDashboard.periods.filter((item) => item.propertyId === selectedProperty.id)} />}
-    {selectedProperty && <PropertyNotes propertyId={selectedProperty.id} />}
+    {selectedProperty && <PropertyNotes propertyId={selectedProperty.id} followUpCount={dashboard.followUpCounts?.[selectedProperty.id] ?? 0} />}
     </section>
     {selectedProperty && period && detailEditor?.key === feeKey && <ConsumptionDetailEditor key={`${feeKey}:${detailEditor.mode}`} mode={detailEditor.mode} property={selectedProperty} period={period} month={month} automaticTechnician={primaryTechnician(period.chemicals)} onClose={() => setDetailEditor(null)} onSave={saveDetail} />}
   </section>;
