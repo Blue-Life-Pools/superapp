@@ -5,10 +5,8 @@ import { chemicalTechnicianResolver, cleanChemicalTechnicianName } from './chemi
 
 const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
 const fullMonthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
-const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const compactDollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 });
-const gallons = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
-const integer = new Intl.NumberFormat('en-US');
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const integer = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 const monthNumbers = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
 type ChemicalLoader = (month: string, signal: AbortSignal) => Promise<ChemicalProperty[]>;
 type ArchivedProperty = { name: string; address: string };
@@ -41,22 +39,22 @@ function countVisited(properties: ChemicalProperty[] | null, month: string, name
 function FuelSpending({ month, amount, volume }: { month: string; amount: number; volume: number }) {
   const id = useId();
   const popover = useRef<HTMLDivElement>(null);
-  const exact = dollars.format(amount);
+  const spending = dollars.format(amount);
 
   return <>
     <button type="button" className="gasoline-spending-button" popoverTarget={id}
-      aria-label={`${month} fuel spending ${exact}. View fuel details`} onClick={event => {
+      aria-label={`${month} fuel spending ${spending}. View fuel details`} onClick={event => {
         const anchor = event.currentTarget.getBoundingClientRect();
         const above = anchor.top >= 130;
         popover.current?.style.setProperty('--fuel-anchor-x', `${anchor.left + anchor.width / 2}px`);
         popover.current?.style.setProperty('--fuel-anchor-y', `${above ? anchor.top - 8 : anchor.bottom + 8}px`);
         popover.current?.style.setProperty('--fuel-anchor-offset', above ? '-100%' : '0%');
-      }}>{Math.abs(amount) >= 1000 ? compactDollars.format(amount) : exact}</button>
+      }}>{spending}</button>
     <div className="gasoline-spending-popover" id={id} ref={popover} popover="auto" role="region" aria-label={`${month} fuel details`}>
       <strong>{month}</strong>
       <dl>
-        <dt>Fuel spending</dt><dd>{exact}</dd>
-        <dt>Gallons purchased</dt><dd>{gallons.format(volume)}</dd>
+        <dt>Fuel spending</dt><dd>{spending}</dd>
+        <dt>Gallons purchased</dt><dd>{integer.format(volume)}</dd>
       </dl>
     </div>
   </>;
@@ -79,7 +77,7 @@ function MonthlyBars({ series, onArchive }: { series: MonthlySeries[]; onArchive
           const value = values[index];
           const month = new Date(Date.UTC(Number(year), index, 1));
           const name = fullMonthLabel.format(month) + (comparing ? ' ' + year : '');
-          const label = value ? `${gallons.format(value.gallons)} gallons, ${dollars.format(value.dollars)}` : 'no transactions';
+          const label = value ? `${integer.format(value.gallons)} gallons, ${dollars.format(value.dollars)}` : 'no transactions';
           const height = (value?.gallons ?? 0) / range * 100;
           const propertyCount = visited[index];
           const propertyUnit = propertyCount === 1 ? 'property' : 'properties';
@@ -89,7 +87,7 @@ function MonthlyBars({ series, onArchive }: { series: MonthlySeries[]; onArchive
               <span className="gasoline-chart-zero" style={{ top: `${baseline}%` }} />
               {!!height && <span className={`gasoline-chart-bar${height < 0 ? ' is-credit' : ''}`}
                 style={{ top: `${baseline - Math.max(0, height)}%`, height: `${Math.abs(height)}%` }} />}
-              {value && <strong className="gasoline-chart-volume" style={{ top: `${baseline - Math.max(0, height)}%` }}>{gallons.format(value.gallons)}</strong>}
+              {value && <strong className="gasoline-chart-volume" style={{ top: `${baseline - Math.max(0, height)}%` }}>{integer.format(value.gallons)}</strong>}
             </div>
             <span className="gasoline-chart-month">{monthLabel.format(month)}{comparing && <small>{year}</small>}</span>
             <div className="gasoline-chart-spending">
