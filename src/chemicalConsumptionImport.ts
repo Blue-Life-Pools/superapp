@@ -139,14 +139,6 @@ function skimmerAddressKey(address: string | undefined) {
   return address?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
 }
 
-function confirmedHomeAddress(row: ConsumptionImportRow) {
-  // Home keeps both Tradition service addresses under the client at 8445 Gardens Cir.
-  if (row.propertyName.toLowerCase() !== 'tradition at palm aire') return undefined;
-  const address = skimmerAddressKey(row.addressLine1?.replace(/\bcircle\b/i, 'Cir'));
-  if (address === '8445gardenscir' || address === '8460gardenscir') return '8445 Gardens Cir';
-  return undefined;
-}
-
 export function parseSkimmerDosages(lines: string[], sourceName: string): ConsumptionFile {
   const range = lines.join('\n').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*[-–]\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (!range || range[1] !== range[4] || range[3] !== range[6]) throw new Error('The PDF must cover a single month.');
@@ -277,18 +269,13 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
   const grouped = new Map<string, ConsumptionImportRow[]>();
   for (const row of rows) {
     const addressKey = skimmerAddressKey(row.addressLine1);
-    const homeAddress = confirmedHomeAddress(row);
-    const key = homeAddress
-      ? `${row.propertyName.toLowerCase()}|${skimmerAddressKey(homeAddress)}`
-      : row.code ? /\s+-\s+/.test(row.code) ? `${row.code}|${addressKey}` : row.code : `${row.propertyName.toLowerCase()}|${addressKey}`;
+    const key = row.code ? /\s+-\s+/.test(row.code) ? `${row.code}|${addressKey}` : row.code : `${row.propertyName.toLowerCase()}|${addressKey}`;
     grouped.set(key, [...(grouped.get(key) || []), row]);
   }
   const accepted: ConsumptionImportRow[] = [];
   for (const group of grouped.values()) {
     const first = group[0];
-    const homeAddress = confirmedHomeAddress(first);
-    const target = homeAddress ? { ...first, addressLine1: homeAddress, code: undefined } : first;
-    if (group.length === 1) { accepted.push(target); continue; }
+    if (group.length === 1) { accepted.push(first); continue; }
     const seen = new Set<string>();
     const completeDetails = group.every((row) => {
       const details = rowDetails.get(row)!;
@@ -316,7 +303,7 @@ export function parseSkimmerDosages(lines: string[], sourceName: string): Consum
         else chemical.technicians!.push({ ...usage });
       }
     }
-    accepted.push({ ...target, chemicals });
+    accepted.push({ ...first, chemicals });
   }
   if (!accepted.length) throw new Error('No properties without duplicates remain to import.');
   return { month, sourceName, rows: accepted, warnings: [...new Set(warnings)] };

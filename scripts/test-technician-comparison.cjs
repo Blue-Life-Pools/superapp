@@ -140,22 +140,6 @@ const separateAddresses = parseSkimmerDosages(['10/1/2026 - 10/31/2026',
 ], 'combined-code.pdf');
 assert.equal(separateAddresses.rows.length, 2, 'Combined source codes retain separate addresses for matching to Home');
 assert.deepEqual(separateAddresses.rows.map(r => r.addressLine1), ['2419 E 31st Ave', '3540 N 20th St']);
-const traditionLocation = (address, day, quantity, cost) => [
-  'TRADITION AT PALM AIRE', address, 'Service Date Tech Body of Water Chemical Dosage Cost Price',
-  `10/${day}/2026\tJavier Llovera\tPool\tLiquid Chlorine\t${quantity} GAL\t($${cost})\t$0.00`,
-  `Liquid Chlorine ${quantity} GAL ($${cost}) $0.00`, `Grand Total for TRADITION AT PALM AIRE ($${cost})`,
-];
-const tradition = parseSkimmerDosages(['10/1/2026 - 10/31/2026',
-  ...traditionLocation('8460 Gardens Circle', 2, 5, '9.05'),
-  ...traditionLocation('8445 Gardens Cir', 1, 10, '18.10'),
-  ...traditionLocation('8500 Gardens Cir', 3, 5, '9.05'),
-], 'tradition.pdf');
-assert.deepEqual(tradition.rows.map(row => row.addressLine1), ['8445 Gardens Cir', '8500 Gardens Cir']);
-assert.deepEqual(tradition.rows[0].chemicals, [{
-  name: 'Liquid Chlorine', unit: 'GAL', quantity: 15, cost: 27.15,
-  technicians: [{ name: 'Javier Eduardo', quantity: 15, cost: 27.15, serviceDates: ['2026-10-01', '2026-10-02'] }],
-}]);
-assert.deepEqual(tradition.warnings, []);
 const shortCode = parseSkimmerDosages(['10/1/2026 - 10/31/2026', 'Stella Stephens (001)', '17122 Orange Wood Dr', '10/1/2026\tAngel Viña\tPool\tLiquid Chlorine\t2½ GAL\t($4.53)\t$0.00', 'Liquid Chlorine 2½ GAL ($4.53) $0.00', 'Grand Total for Stella Stephens ($4.53)'], 'short-code.pdf');
 assert.equal(shortCode.rows[0].code, '001');
 assert.equal(shortCode.rows[0].chemicals[0].quantity, 2.5);
