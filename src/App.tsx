@@ -14,6 +14,7 @@ import { GasolinePage } from './GasolinePage';
 import { LoginPage, type AppSession } from './LoginPage';
 import { ComplaintsPage } from './ComplaintsPage';
 import { QualityInspectionsPage } from './QualityInspectionsPage';
+import { qualityArchived } from './qualityArchive';
 import { InvoicingPage, OpportunitiesPage, opportunityRequest } from './OpportunitiesPage';
 import { XimeUpdatesPage } from './XimeOpportunityUpdates';
 import './App.css';
@@ -616,7 +617,8 @@ function App() {
   const canAccessUpdates = appSession !== null && updatesSession === appSession;
   const canAccessInvoicing = invoicingRoles.has(appSession?.user.role ?? '');
   const [authLoading, setAuthLoading] = useState(!sharedChemicalAccess);
-  const [activeArea, setActiveArea] = useState<AppArea>(initialAppArea);
+  const [requestedArea, setActiveArea] = useState<AppArea>(initialAppArea);
+  const activeArea = qualityArchived && requestedArea === 'quality' ? 'home' : requestedArea;
   const [initialOpportunityId, setInitialOpportunityId] = useState<string>();
   const [healthUnassignedOnly, setHealthUnassignedOnly] = useState(false);
   const [reportsUnassignedOnly, setReportsUnassignedOnly] = useState(false);
@@ -2349,6 +2351,7 @@ function App() {
     const assignedArea = role?.toLowerCase();
     const isNathalia = appSession?.user.name?.toLowerCase().includes('nathalia') || appSession?.user.email?.toLowerCase().includes('nathalia');
     const areas = allAreas.filter(({ id }) => {
+      if (qualityArchived && id === 'quality') return false;
       if (id === 'invoicing') return canAccessInvoicing;
       if (id === 'updates') return canAccessUpdates;
       if (role === 'SUPER_ADMIN' || role === 'OPERATIONS_DIRECTOR') return true;
