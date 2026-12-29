@@ -22,6 +22,10 @@ import './PropertyHistoryPage.css';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { SearchField } from './SearchField';
 import { CommercialDashboard, CommercialPeriodFilter } from './CommercialDashboard';
+import {
+  CommercialColumnFilter, commercialColumnKeys, matchesCommercialColumns,
+  type CommercialColumn, type CommercialColumnValues, type CommercialFilters,
+} from './CommercialColumnFilters';
 import { buildCommercialStats, commercialProposalMonths, commercialProposalTrend, proposalInPeriod } from './commercialDashboardData';
 import './CommercialDashboard.css';
 import { CommercialPropertyOverview, type PropertyOverviewSection, type PropertyOverviewField } from './CommercialPropertyOverview';
@@ -1067,6 +1071,35 @@ function App() {
       proposalInPeriod(activity, commercialMonth) && (!proposalStatusFilter || (activity.status ?? 'CREATED') === proposalStatusFilter),
     ));
   }, [filteredProperties, proposalStatusFilter, commercialMonth]);
+
+  const [commercialColumnFilters, setCommercialColumnFilters] = useState<CommercialFilters>({});
+  const commercialDirectoryRows = useMemo(() => displayedProperties.map(property => {
+    const values: CommercialColumnValues = {
+      property: property.name,
+      sku: property.sku ?? propertySku(property.id),
+      city: property.state ? `${property.city ?? '-'}, ${property.state}` : property.city ?? '',
+      type: property.propertyType ? formatLabel(property.propertyType) : '',
+      segment: property.segment ? formatLabel(property.segment) : '',
+      management: property.managementCompany?.name ?? '',
+      status: property.lifecycleStatus === 'INACTIVE' ? 'Inactive' : property.lifecycleStatus === 'CLIENT' ? 'Client' : 'Lead',
+      proposals: String(property.salesActivities.filter(activity => proposalInPeriod(activity, commercialMonth)).length),
+    };
+    return { id: property.id, values };
+  }), [displayedProperties, commercialMonth]);
+  const commercialDirectoryValues = useMemo(() => commercialDirectoryRows.map(row => row.values), [commercialDirectoryRows]);
+  const hasCommercialColumnFilters = Object.keys(commercialColumnFilters).length > 0;
+  const visibleCommercialRows = hasCommercialColumnFilters
+    ? commercialDirectoryRows.filter(row => matchesCommercialColumns(row.values, commercialColumnFilters))
+    : commercialDirectoryRows;
+
+  function updateCommercialColumnFilter(column: CommercialColumn, values: ReadonlySet<string> | undefined) {
+    setCommercialColumnFilters(current => {
+      const next = { ...current };
+      if (values) next[column] = values;
+      else delete next[column];
+      return next;
+    });
+  }
 
   const dashboardStats = useMemo(() => buildCommercialStats(filteredProperties, commercialMonth), [filteredProperties, commercialMonth]);
   const commercialMonths = useMemo(() => commercialProposalMonths(properties), [properties]);
@@ -3748,10 +3781,11 @@ function App() {
         <div className="section-header">
           <div>
             <div className="commercial-directory-title"><WorkspaceIcon name="properties" /><div><h2>Properties</h2><p>Prospects and properties registered in BlueLife.</p></div></div>
-            {proposalStatusFilter && <div className="property-proposal-filter">
-              <span className={`proposal-status status-${proposalStatusFilter.toLowerCase()}`}>{proposalStatusLabel(proposalStatusFilter)}</span>
-              <span>{displayedProperties.length} {displayedProperties.length === 1 ? 'property' : 'properties'}</span>
-              <button type="button" onClick={() => setProposalStatusFilter(null)}>Show all</button>
+            {(proposalStatusFilter || hasCommercialColumnFilters) && <div className="property-proposal-filter">
+              {proposalStatusFilter && <span className={`proposal-status status-${proposalStatusFilter.toLowerCase()}`}>{proposalStatusLabel(proposalStatusFilter)}</span>}
+              <span aria-live="polite">{visibleCommercialRows.length} {visibleCommercialRows.length === 1 ? 'property' : 'properties'}</span>
+              {proposalStatusFilter && <button type="button" onClick={() => setProposalStatusFilter(null)}>{hasCommercialColumnFilters ? 'Clear proposal status' : 'Show all'}</button>}
+              {hasCommercialColumnFilters && <button type="button" onClick={() => setCommercialColumnFilters({})}>Clear column filters</button>}
             </div>}
           </div>
           <SearchField wrapperClassName="workspace-search-toolbar" aria-label="Search commercial properties" placeholder="Search by property, SKU, city…" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -3761,117 +3795,38 @@ function App() {
           <table>
             <thead>
               <tr>
-                <th>
-                  Property
-                </th>
-                <th>
-                  SKU
-                </th>
-                <th>
-                  City
-                </th>
-                <th>
-                  Type
-                </th>
-                <th>
-                  Segment
-                </th>
-                <th>
-                  Management
-                </th>
-                <th>
-                  Status
-                </th>
-                <th>
-                  Proposals
-                </th>
+                {commercialColumnKeys.map(column => <CommercialColumnFilter key={column} column={column}
+                  rows={commercialDirectoryValues} filters={commercialColumnFilters}
+                  onChange={values => updateCommercialColumnFilter(column, values)} />)}
               </tr>
             </thead>
-
             <tbody>
-              {displayedProperties.length === 0 ? (
+              {visibleCommercialRows.length === 0 ? (
                 <tr>
-                  <td className="properties-filter-empty" colSpan={8}>
-                    {proposalStatusFilter
-                      ? 'No properties have proposals in this status.'
-                      : search.trim()
-                        ? 'No properties match this search.'
-                        : commercialMonth !== 'all'
-                          ? 'No properties have proposals in this month.'
-                        : 'No properties registered yet.'}
+                  <td className="properties-filter-empty" colSpan={commercialColumnKeys.length}>
+                    {hasCommercialColumnFilters
+                      ? 'No properties match these column filters.'
+                      : proposalStatusFilter
+                        ? 'No properties have proposals in this status.'
+                        : search.trim()
+                          ? 'No properties match this search.'
+                          : commercialMonth !== 'all'
+                            ? 'No properties have proposals in this month.'
+                            : 'No properties registered yet.'}
                   </td>
                 </tr>
-              ) : displayedProperties.map(
-                (property) => (
-                  <tr
-                    key={
-                      property.id
-                    }
-                    className="clickable-row"
-                    onClick={() =>
-                      openProperty(
-                        property.id,
-                      )
-                    }
-                  >
-                    <td>
-                      <strong>
-                        {
-                          property.name
-                        }
-                      </strong>
-                    </td>
-
-                    <td>
-                      <span className="sku-code">
-                        {property.sku ?? propertySku(property.id)}
-                      </span>
-                    </td>
-
-                    <td>
-                      {property.city ??
-                        '-'}
-
-                      {property.state
-                        ? `, ${property.state}`
-                        : ''}
-                    </td>
-
-                    <td>
-                      {formatLabel(
-                        property.propertyType,
-                      )}
-                    </td>
-
-                    <td>
-                      {formatLabel(
-                        property.segment,
-                      )}
-                    </td>
-
-                    <td>
-                      {property
-                        .managementCompany
-                        ?.name ?? '-'}
-                    </td>
-
-                    <td>
-                      <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus === 'INACTIVE' ? 'inactive' : property.lifecycleStatus === 'CLIENT' ? 'client' : 'lead'}`}>
-                        {property.lifecycleStatus === 'INACTIVE' ? 'Inactive' : property.lifecycleStatus === 'CLIENT' ? 'Client' : 'Lead'}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span className="proposal-count">
-                        {property.salesActivities.filter(
-                          (activity) => proposalInPeriod(activity, commercialMonth),
-                        ).length}
-                      </span>
-                    </td>
-
-                  </tr>
-                ),
-              )}
+              ) : visibleCommercialRows.map(({ id, values }) => (
+                <tr key={id} className="clickable-row" onClick={() => openProperty(id)}>
+                  <td><strong>{values.property}</strong></td>
+                  <td><span className="sku-code">{values.sku}</span></td>
+                  <td>{values.city || '-'}</td>
+                  <td>{values.type || '-'}</td>
+                  <td>{values.segment || '-'}</td>
+                  <td>{values.management || '-'}</td>
+                  <td><span className={`lifecycle-badge lifecycle-${values.status.toLowerCase()}`}>{values.status}</span></td>
+                  <td><span className="proposal-count">{values.proposals}</span></td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
