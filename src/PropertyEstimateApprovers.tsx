@@ -2,19 +2,20 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { API_URL, apiFetch } from './api';
 import { estimateRecipients, estimateSourceLabel, type EstimateDirectoryEntry, type EstimatePropertyContact } from './estimateRecipients';
 import { WorkspaceIcon } from './WorkspaceIcon';
-import { PropertyCardEditButton } from './PropertyCardEditButton';
+import { PropertyEditTarget } from './PropertyEditTarget';
 import './PropertyEstimateApprovers.css';
 
 type RecipientDraft = { id: number; email: string; name: string };
 type Draft = { recipients: RecipientDraft[]; comment: string };
 
-export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, editDisabled, compactEdit, className = '' }: {
+export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, editDisabled, inlineEdit, onSaved, className = '' }: {
   propertyId: string;
   contacts: EstimatePropertyContact[];
   source: 'HOME' | 'COMMERCIAL';
   canEdit: boolean;
   editDisabled?: boolean;
-  compactEdit?: boolean;
+  inlineEdit?: boolean;
+  onSaved?: () => void;
   className?: string;
 }) {
   const [directory, setDirectory] = useState<EstimateDirectoryEntry | null>();
@@ -88,6 +89,7 @@ export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdi
       setDirectory(body);
       setDraft(null);
       setSaved(true);
+      onSaved?.();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {
@@ -95,12 +97,12 @@ export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdi
     }
   }
 
+  const inlineAction = inlineEdit && canEdit && !editDisabled && directory !== undefined && !draft ? startEdit : undefined;
   return <section className={`property-estimate-approvers ${className}`} aria-label="Estimate Approvers">
     <div className="property-estimate-approver-heading">
-      <h2><WorkspaceIcon name="mail" />Estimate Approvers</h2>
-      {canEdit && directory !== undefined && !draft && (compactEdit
-        ? <PropertyCardEditButton label="Edit estimate approvers" onClick={startEdit} disabled={editDisabled} />
-        : <button type="button" className="secondary-button" onClick={startEdit}>Edit approvers</button>)}
+      <h2><WorkspaceIcon name="mail" /><PropertyEditTarget label="estimate approvers" onEdit={inlineAction}>Estimate Approvers</PropertyEditTarget></h2>
+      {canEdit && directory !== undefined && !draft && !inlineEdit &&
+        <button type="button" className="secondary-button" onClick={startEdit}>Edit approvers</button>}
     </div>
     {directory === undefined && !error && <p role="status">Loading estimate approvers…</p>}
     {error && <div className="property-estimate-approver-error" role="alert">
@@ -130,11 +132,12 @@ export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdi
     </form> : directory !== undefined && <>
       {recipients.length ? <ul className="property-estimate-approver-list">
         {recipients.map(recipient => <li key={recipient.email}>
-          <div>{recipient.name && <strong>{recipient.name}</strong>}<span>{recipient.email}</span></div>
+          <div>{recipient.name && <strong><PropertyEditTarget label={recipient.name} onEdit={inlineAction}>{recipient.name}</PropertyEditTarget></strong>}
+            <span><PropertyEditTarget label={recipient.email} onEdit={inlineAction}>{recipient.email}</PropertyEditTarget></span></div>
           {recipient.source && <small>{estimateSourceLabel[recipient.source]}</small>}
         </li>)}
       </ul> : <p>No estimate approvers on file.</p>}
-      {comment && <p className="property-estimate-approver-comment"><strong>Comentario</strong><span>{comment}</span></p>}
+      {comment && <p className="property-estimate-approver-comment"><strong>Comentario</strong><span><PropertyEditTarget label="approver comment" onEdit={inlineAction}>{comment}</PropertyEditTarget></span></p>}
     </>}
   </section>;
 }

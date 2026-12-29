@@ -24,8 +24,8 @@ import { SearchField } from './SearchField';
 import { CommercialDashboard, CommercialPeriodFilter } from './CommercialDashboard';
 import { buildCommercialStats, commercialProposalMonths, commercialProposalTrend, proposalInPeriod } from './commercialDashboardData';
 import './CommercialDashboard.css';
-import { CommercialPropertyOverview, type PropertyOverviewSection } from './CommercialPropertyOverview';
-import { PropertyCardEditButton } from './PropertyCardEditButton';
+import { CommercialPropertyOverview, type PropertyOverviewSection, type PropertyOverviewField } from './CommercialPropertyOverview';
+import { PropertyEditTarget } from './PropertyEditTarget';
 import { PropertyRegistrationAlerts } from './PropertyRegistrationAlerts';
 import './CommercialPropertyOverview.css';
 import './WorkspaceSidebar.css';
@@ -184,6 +184,7 @@ function deduplicateProperties(rows: Property[]) {
 type Property = {
   id: string;
   createdAt?: string;
+  updatedAt?: string;
   name: string;
   code: string | null;
   sku?: string | null;
@@ -706,11 +707,14 @@ function App() {
   ] = useState(false);
 
   const [editSection, setEditSection] = useState<PropertyOverviewSection | null>(null);
+  const [editField, setEditField] = useState<PropertyOverviewField | null>(null);
+  const [propertyHistoryRevision, setPropertyHistoryRevision] = useState(0);
+  const canEditProperty = ['COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role ?? '');
   const [propertyEditError, setPropertyEditError] = useState('');
   const propertyEditorRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (editSection) propertyEditorRef.current?.querySelector<HTMLElement>('input, select, textarea')?.focus();
-  }, [editSection, propertyTab]);
+  }, [editSection, editField, propertyTab]);
 
   const [
     saving,
@@ -1130,8 +1134,9 @@ function App() {
     }
   }
 
-  function startEditing(section: PropertyOverviewSection) {
-    if (!selectedProperty) return;
+  function startEditing(section: PropertyOverviewSection, field?: PropertyOverviewField) {
+    if (!selectedProperty || !canEditProperty || editSection) return;
+    setEditField(field ?? null);
     setPropertyEditError('');
 
     setEditForm(
@@ -1170,6 +1175,7 @@ function App() {
   }
 
   function cancelEditing() {
+    setEditField(null);
     setEditSection(null);
     setPropertyEditError('');
     setEditForm(null);
@@ -2215,7 +2221,9 @@ function App() {
       waterBodies: [],
       sharepoint: ['sharepointFolderUrl'],
     };
-    const values = Object.fromEntries(sectionFields[section]
+    const fields = editField === 'stateZip' ? ['state', 'zipCode'] as const
+      : editField ? [editField] : sectionFields[section];
+    const values = Object.fromEntries(fields
       .filter(field => editForm[field].trim() !== previous[field].trim())
       .map(field => [field, editForm[field].trim() || null]));
     if (section === 'address' && ['addressLine1', 'city', 'state', 'zipCode'].some(field => field in values)) {
@@ -2255,7 +2263,7 @@ function App() {
       const response = await fetch(path, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, expectedUpdatedAt: property.updatedAt }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
@@ -2290,6 +2298,7 @@ function App() {
 
       setSelectedProperty(current => current?.id === property.id ? completeProperty : current);
       setProperties(current => current.map(item => item.id === property.id ? completeProperty : item));
+      setPropertyHistoryRevision(revision => revision + 1);
       cancelEditing();
 
       if (photoUploadFailures > 0) {
@@ -2626,37 +2635,36 @@ function App() {
 
     function propertyCardFields() {
       if (!editForm) return null;
-      const input = (field: keyof EditPropertyForm, label: string, type = 'text') =>
-        <label className="form-field"><span>{label}</span><input type={type} required={field === 'name'} value={editForm[field]} onChange={event => updateField(field, event.target.value)} /></label>;
+      const input = (field: keyof EditPropertyForm, label: string, type = 'text') => {
+        const control = <input aria-label={label} type={type} required={field === 'name'}
+          maxLength={field === 'sku' ? 100 : undefined} placeholder={field === 'sku' ? defaultSku : undefined}
+          value={editForm[field]} onChange={event => updateField(field, field === 'state' ? event.target.value.toUpperCase() : event.target.value)} />;
+        return editField ? control : <label className="form-field"><span>{label}</span>{control}</label>;
+      };
       const select = (field: keyof EditPropertyForm, label: string, options: [string, string][]) =>
-        <label className="form-field"><span>{label}</span><select value={editForm[field]} onChange={event => updateField(field, event.target.value)}>
+        <select aria-label={label} value={editForm[field]} onChange={event => updateField(field, event.target.value)}>
           <option value="">Select {label.toLowerCase()}</option>
+          {editForm[field] && !options.some(([value]) => value === editForm[field]) &&
+            <option value={editForm[field]}>{formatLabel(editForm[field])}</option>}
           {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-        </select></label>;
+        </select>;
+      if (editField) {
+        switch (editField) {
+          case 'name': return input('name', 'Property name');
+          case 'propertyType': return select('propertyType', 'Property type', [['COMMERCIAL', 'Commercial'], ['RESIDENTIAL', 'Residential']]);
+          case 'segment': return select('segment', 'Segment', [['MULTIFAMILY', 'Multifamily'], ['HOA', 'HOA'], ['HOTEL', 'Hotel'], ['SINGLE_FAMILY', 'Single family']]);
+          case 'leadSource': return select('leadSource', 'Lead source', [['ROUTE', 'Route'], ['REFERRAL', 'Referral']]);
+          case 'managementCompanyName': return input('managementCompanyName', 'Management company');
+          case 'serviceStartDate': return input('serviceStartDate', 'Service start date', 'date');
+          case 'maintenanceChiefInfo': return input('maintenanceChiefInfo', 'Maintenance contact information');
+          case 'sku': return input('sku', 'SKU');
+          case 'addressLine1': return input('addressLine1', 'Address');
+          case 'city': return input('city', 'City');
+          case 'county': return input('county', 'County');
+          case 'stateZip': return <>{input('state', 'State')}{input('zipCode', 'ZIP code')}</>;
+        }
+      }
       switch (editSection) {
-        case 'journey':
-          return input('serviceStartDate', 'Service start date', 'date');
-        case 'information':
-          return <>
-            {input('name', 'Property name')}
-            {select('propertyType', 'Property type', [['COMMERCIAL', 'Commercial'], ['RESIDENTIAL', 'Residential']])}
-            {select('segment', 'Segment', [['MULTIFAMILY', 'Multifamily'], ['HOA', 'HOA'], ['HOTEL', 'Hotel'], ['SINGLE_FAMILY', 'Single family']])}
-            {select('leadSource', 'Lead source', [['ROUTE', 'Route'], ['REFERRAL', 'Referral']])}
-            {input('managementCompanyName', 'Management company')}
-            {input('serviceStartDate', 'Service start date', 'date')}
-            {input('maintenanceChiefInfo', 'Maintenance contact information')}
-            {canEditSku && <label className="form-field"><span>SKU</span><input maxLength={100}
-              placeholder={defaultSku} value={editForm.sku}
-              onChange={event => updateField('sku', event.target.value)} /></label>}
-          </>;
-        case 'address':
-          return <>
-            {input('addressLine1', 'Address')}
-            {input('city', 'City')}
-            {input('county', 'County')}
-            {input('state', 'State')}
-            {input('zipCode', 'ZIP code')}
-          </>;
         case 'sharepoint':
           return input('sharepointFolderUrl', 'SharePoint folder URL', 'url');
         case 'contacts':
@@ -2804,16 +2812,19 @@ function App() {
 
     const cardEditor = editSection && editForm ? {
       section: editSection,
-      content: <form ref={propertyEditorRef} className="property-card-editor" onSubmit={event => { event.preventDefault(); void saveProperty(); }}>
+      field: editField,
+      content: <form ref={propertyEditorRef} className={`property-card-editor${editField ? ' property-inline-editor' : ''}`}
+        onKeyDown={event => { if (event.key === 'Escape' && !saving) { event.preventDefault(); cancelEditing(); } }}
+        onSubmit={event => { event.preventDefault(); void saveProperty(); }}>
         <fieldset className="form-grid" disabled={saving}>{propertyCardFields()}</fieldset>
         {propertyEditError && <p role="alert" className="field-error">{propertyEditError}</p>}
         <div className="property-card-editor-actions">
           <button type="button" className="secondary-button" disabled={saving} onClick={cancelEditing}>Cancel</button>
           <button type="submit" className="primary-button" disabled={saving
-            || (editSection === 'information' && !editForm.name.trim())
+            || (editField === 'name' && !editForm.name.trim())
             || (editSection === 'contacts' && !editContactsAreValid)
             || (editSection === 'waterBodies' && !editWaterBodiesAreValid)
-            || (editSection === 'sharepoint' && !isValidHttpUrl(editForm.sharepointFolderUrl))}>{saving ? 'Saving?' : 'Save changes'}</button>
+            || (editSection === 'sharepoint' && !isValidHttpUrl(editForm.sharepointFolderUrl))}>{saving ? 'Saving…' : editField ? 'Save' : 'Save changes'}</button>
         </div>
       </form>,
     } : null;
@@ -2839,7 +2850,10 @@ function App() {
 
         <header className="property-header">
           <div className="property-heading-identity"><span className="property-heading-icon"><WorkspaceIcon name="pool" /></span><div>
-            <h1>{selectedProperty.name}</h1>
+            {propertyTab === 'overview' && cardEditor?.field === 'name' ? cardEditor.content : <h1>
+              <PropertyEditTarget label="property name" onEdit={canEditProperty && !editSection && propertyTab === 'overview'
+                ? () => startEditing('information', 'name') : undefined}>{selectedProperty.name}</PropertyEditTarget>
+            </h1>}
             <p><WorkspaceIcon name="pin" />{[selectedProperty.city, selectedProperty.state].filter(Boolean).join(', ') || 'Location not assigned'}</p>
           </div></div>
           <div className="property-header-actions">
@@ -2858,8 +2872,9 @@ function App() {
         </nav>
 
         {propertyTab === 'overview' && <section className="property-command-center" aria-label="Property journey">
-          <div className="property-command-heading"><h2><WorkspaceIcon name="layers" />Property Journey</h2>{editSection !== 'journey' && <PropertyCardEditButton label="Edit property journey" disabled={Boolean(editSection)} onClick={() => startEditing('journey')} />}</div>
-          <div className="property-processes"><div className="process-track">{journey.map((stage, index) => <span className={stage.complete ? 'process-complete' : index === currentStage ? 'process-current' : ''} aria-current={index === currentStage ? 'step' : undefined} key={stage.label}>{stage.complete && <WorkspaceIcon name="check" />}{stage.label}{stage.date && <small>{stage.date}</small>}</span>)}</div></div>
+          <div className="property-command-heading"><h2><WorkspaceIcon name="layers" />Property Journey</h2></div>
+          <div className="property-processes"><div className="process-track">{journey.map((stage, index) => <span className={stage.complete ? 'process-complete' : index === currentStage ? 'process-current' : ''} aria-current={index === currentStage ? 'step' : undefined} key={stage.label}>{stage.complete && <WorkspaceIcon name="check" />}{stage.label === 'Service Start' ? <PropertyEditTarget label="service start date" onEdit={canEditProperty && !editSection
+            ? () => startEditing('journey', 'serviceStartDate') : undefined}>{stage.label}</PropertyEditTarget> : stage.label}{stage.date && <small>{stage.date}</small>}</span>)}</div></div>
           {cardEditor?.section === 'journey' && cardEditor.content}
         </section>}
 
@@ -2873,6 +2888,10 @@ function App() {
                 formatLabel={formatLabel}
                 editor={cardEditor}
                 onEdit={startEditing}
+                canEdit={canEditProperty}
+                canEditSku={canEditSku}
+                historyRevision={propertyHistoryRevision}
+                onApproversSaved={() => setPropertyHistoryRevision(revision => revision + 1)}
                 onRetrySharePoint={() => void retrySharePointFolder()}
                 creatingSharePoint={creatingSharePointFolder}
               />
