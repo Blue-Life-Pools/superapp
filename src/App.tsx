@@ -4,7 +4,7 @@ import type { ProposalPdfData } from './proposalPdf';
 import { ProposalCalculator } from './ProposalCalculator';
 import { ProposalInternalNameEditor } from './ProposalInternalNameEditor';
 import { calculateProposal, calculatorRates, chemicalRatesBySize, defaultProposalFuel, defaultProposalOverhead, monthlyGasolineLimits, poolBasePrices } from './proposalCostModel';
-import type { ProposalChemicalEstimate, ProposalChemicalSource, ProposalContext, ProposalFuelSettings, ProposalWaterBody } from './proposalCostModel';
+import type { ProposalChemicalEstimate, ProposalChemicalSource, ProposalContext, ProposalFuelSettings, ProposalOverheadSettings, ProposalWaterBody } from './proposalCostModel';
 import { proposalServiceOptions, type ProposalService } from './proposalServices';
 import { ChemicalsPage } from './ChemicalsPage';
 import { HealthDepartmentPage } from './HealthDepartmentPage';
@@ -152,7 +152,7 @@ const automaticWaterBodyPrices: Record<string, number> = {
   DECORATIVE_WATER_FEATURE: 150,
 };
 
-const proposalTargetMargin = 60;
+const vipDiscountPercentage = 20;
 
 
 function propertyNameKey(value: string) {
@@ -738,6 +738,9 @@ function App() {
   const [previewActivityId, setPreviewActivityId] = useState<string | null>(null);
   const [proposalDraftNotes, setProposalDraftNotes] = useState('');
   const [, setSavingProposalText] = useState(false);
+  const [managementStatus, setManagementStatus] = useState('CURRENT');
+  const [adjustments, setAdjustments] = useState('0');
+  const [proposalNotes, setProposalNotes] = useState('');
   const [proposalInternalName, setProposalInternalName] = useState('');
   const [proposalWaterBodies, setProposalWaterBodies] = useState<
     ProposalWaterBody[]
@@ -745,12 +748,15 @@ function App() {
   const [proposalServices, setProposalServices] = useState<ProposalService[]>(
     () => [...proposalServiceOptions],
   );
+  const [proposalTargetMargin, setProposalTargetMargin] = useState(60);
   const [proposalContext, setProposalContext] = useState<ProposalContext | null>(null);
   const [proposalHistoryLoading, setProposalHistoryLoading] = useState(false);
   const [proposalHistoryError, setProposalHistoryError] = useState('');
   const [proposalHistoryRefresh, setProposalHistoryRefresh] = useState(0);
   const [proposalChemicalProjection, setProposalChemicalProjection] = useState<number | null>(null);
   const [proposalEstimateResult, setProposalEstimateResult] = useState<{ key: string; estimate: ProposalChemicalEstimate | null; error: boolean } | null>(null);
+  const [proposalOverhead, setProposalOverhead] = useState<ProposalOverheadSettings>(() => ({ ...defaultProposalOverhead }));
+  const [proposalSuppliesOverride, setProposalSuppliesOverride] = useState<number | null>(null);
   const [proposalFuel, setProposalFuel] = useState<ProposalFuelSettings>(defaultProposalFuel);
   const proposalPropertyId = selectedProperty?.id;
   const proposalHasChemicalSupply = proposalServices.includes('Chemical Supply');
@@ -800,13 +806,15 @@ function App() {
     return () => controller.abort();
   }, [proposalEstimateKey, proposalEstimateRequest, proposalPropertyId]);
 
+  const adjustmentPercentage =
+    managementStatus === 'VIP' ? vipDiscountPercentage :
+      managementStatus === 'NEGOTIATED' ? Math.min(100, Math.max(0, Number(adjustments || 0))) : 0;
   const proposalCalculatorSettings = {
-    ...defaultProposalOverhead,
-    suppliesOverride: null,
+    ...proposalOverhead,
+    suppliesOverride: proposalSuppliesOverride,
     fuel: proposalFuel,
-    targetMarginPercent: proposalTargetMargin,
-    discountPercent: 0,
-    surchargePercent: 0,
+    targetMarginPercent: proposalTargetMargin, discountPercent: adjustmentPercentage,
+    surchargePercent: managementStatus === 'SURCHARGE' ? Math.min(100, Math.max(0, Number(adjustments || 0))) : 0,
     chemicalsIncluded: proposalHasChemicalSupply,
     chemicalProjection: proposalHasChemicalSupply ? proposalChemicalProjection ?? proposalRecordedCost ?? proposalChemicalEstimate?.monthlyCost ?? null : null,
   };
@@ -1593,8 +1601,14 @@ function App() {
       setProposalHistoryError('');
       setProposalEstimateResult(null);
     }
+    setProposalTargetMargin(60);
+    setManagementStatus('CURRENT');
+    setAdjustments('0');
+    setProposalNotes('');
     setProposalInternalName('');
     setProposalChemicalProjection(null);
+    setProposalOverhead({ ...defaultProposalOverhead });
+    setProposalSuppliesOverride(null);
     setProposalFuel(defaultProposalFuel);
     setProposalServices([...proposalServiceOptions]);
     setProposalWaterBodies(
@@ -1698,6 +1712,14 @@ function App() {
         (body) =>
           `• ${body.name} | ${body.frequency}`,
       ),
+      managementStatus === 'VIP'
+        ? `• VIP pricing applied: fixed ${vipDiscountPercentage}% discount`
+        : managementStatus === 'NEGOTIATED' && adjustmentPercentage > 0
+          ? `• Negotiated pricing applied: fixed ${adjustmentPercentage}% discount`
+        : '',
+      proposalNotes.trim() ? `• Additional notes: ${proposalNotes.trim()}` : '',
+      managementStatus === 'SURCHARGE' && proposalCalculatorSettings.surchargePercent > 0
+        ? `• Negotiated surcharge applied: ${proposalCalculatorSettings.surchargePercent}%` : '',
       '',
       'Attached you will find the full details of our proposal for your review. Please do not hesitate to contact me with any questions or to discuss the next steps.',
       '',
@@ -1753,7 +1775,7 @@ function App() {
       })),
       services: proposalServices,
       monthlyTransportationCost,
-      discountPercentage: proposalCalculatorSettings.discountPercent,
+      discountPercentage: adjustmentPercentage,
       totalMonthlyInvestment: monthlyInvestment,
     };
   }
@@ -1916,7 +1938,7 @@ function App() {
       return;
     }
     if (proposalCalculation.estimatedGasoline === null) {
-      window.alert('Enter the one-way driving distance before saving the proposal.');
+      window.alert('Enter the driving distance and fuel assumptions before saving the proposal.');
       return;
     }
 
@@ -1948,7 +1970,7 @@ function App() {
             },
           }, history: proposalContext,
           chemicalProjectionSource: proposalChemicalSource, chemicalComparableEstimate: proposalChemicalEstimate,
-          managementStatus: 'CURRENT', managementAdjustment: proposalCalculation.managementAdjustment,
+          managementStatus, managementAdjustment: proposalCalculation.managementAdjustment,
           chemicalCost: proposalCalculation.chemicalCost, chemicalBudget: proposalCalculation.chemicalBudget,
           laborCost: proposalCalculation.laborCost, supplies: proposalCalculation.supplies, suppliesPercent: proposalCalculation.suppliesPercent,
           administration: proposalCalculation.administration, gasoline: proposalCalculation.estimatedGasoline,
@@ -2586,13 +2608,17 @@ function App() {
       sidebar={renderAppSidebar()} headerActions={renderProposalReminderCenter()} property={selectedProperty}
       calculation={proposalCalculation} settings={proposalCalculatorSettings} context={proposalContext}
       historyLoading={proposalHistoryLoading} historyError={proposalHistoryError}
-      manualChemicals={proposalChemicalProjection}
+      chemicalSource={proposalChemicalSource} chemicalEstimate={proposalChemicalEstimate}
       estimateLoading={proposalEstimateKey !== null && proposalEstimateStatus === null} estimateError={proposalEstimateStatus?.error ?? false}
-      services={proposalServices} internalName={proposalInternalName} saving={savingProposal}
-      onUpdate={updateProposalWaterBody} onChemicals={setProposalChemicalProjection} onServices={setProposalServices}
+      managementStatus={managementStatus} adjustment={adjustments} services={proposalServices} notes={proposalNotes} internalName={proposalInternalName} saving={savingProposal}
+      onUpdate={updateProposalWaterBody} onTarget={setProposalTargetMargin} onChemicals={setProposalChemicalProjection}
+      onSupplies={setProposalSuppliesOverride}
       onFuel={changes => setProposalFuel(current => ({ ...current, ...changes }))}
+      onOverhead={(field, value) => setProposalOverhead(current => ({ ...current, [field]: value }))}
       onInternalName={setProposalInternalName}
-      onClose={() => setShowProposal(false)} onSave={() => void saveProposal()}
+      onManagement={status => { setManagementStatus(status); setAdjustments(status === 'VIP' ? '20' : '0'); }}
+      onAdjustment={setAdjustments} onServices={setProposalServices} onNotes={setProposalNotes}
+      onClose={() => setShowProposal(false)} onReset={openProposal} onSave={() => void saveProposal()}
       onRetryHistory={() => setProposalHistoryRefresh(value => value + 1)}
     />;
     const approvedProposals = selectedProperty.salesActivities.filter((activity) => activity.status === 'APPROVED').length;
