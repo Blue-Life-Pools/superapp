@@ -222,6 +222,7 @@ type EditPropertyForm = {
   name: string;
   sku: string;
   leadSource: string;
+  lifecycleStatus: string;
   propertyType: string;
   segment: string;
   serviceStartDate: string;
@@ -237,7 +238,7 @@ type EditPropertyForm = {
   maintenanceChiefInfo: string;
 };
 
-type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate'>;
+type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate' | 'lifecycleStatus'>;
 
 type ContactForm = {
   firstName: string;
@@ -362,6 +363,7 @@ function propertyToForm(
     name: property.name ?? '',
     sku: property.sku ?? '',
     leadSource: property.leadSource ?? '',
+    lifecycleStatus: property.lifecycleStatus,
     propertyType: property.propertyType ?? '',
     segment: property.segment ?? '',
     serviceStartDate: property.serviceStartDate?.slice(0, 10) ?? '',
@@ -708,7 +710,6 @@ function App() {
 
   const [editSection, setEditSection] = useState<PropertyOverviewSection | null>(null);
   const [editField, setEditField] = useState<PropertyOverviewField | null>(null);
-  const [propertyHistoryRevision, setPropertyHistoryRevision] = useState(0);
   const canEditProperty = ['COMMERCIAL', 'OPERATIONS_DIRECTOR', 'SUPER_ADMIN'].includes(appSession?.user.role ?? '');
   const [propertyEditError, setPropertyEditError] = useState('');
   const propertyEditorRef = useRef<HTMLFormElement>(null);
@@ -2298,7 +2299,6 @@ function App() {
 
       setSelectedProperty(current => current?.id === property.id ? completeProperty : current);
       setProperties(current => current.map(item => item.id === property.id ? completeProperty : item));
-      setPropertyHistoryRevision(revision => revision + 1);
       cancelEditing();
 
       if (photoUploadFailures > 0) {
@@ -2641,9 +2641,9 @@ function App() {
           value={editForm[field]} onChange={event => updateField(field, field === 'state' ? event.target.value.toUpperCase() : event.target.value)} />;
         return editField ? control : <label className="form-field"><span>{label}</span>{control}</label>;
       };
-      const select = (field: keyof EditPropertyForm, label: string, options: [string, string][]) =>
+      const select = (field: keyof EditPropertyForm, label: string, options: [string, string][], allowEmpty = true) =>
         <select aria-label={label} value={editForm[field]} onChange={event => updateField(field, event.target.value)}>
-          <option value="">Select {label.toLowerCase()}</option>
+          {allowEmpty && <option value="">Select {label.toLowerCase()}</option>}
           {editForm[field] && !options.some(([value]) => value === editForm[field]) &&
             <option value={editForm[field]}>{formatLabel(editForm[field])}</option>}
           {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
@@ -2654,6 +2654,9 @@ function App() {
           case 'propertyType': return select('propertyType', 'Property type', [['COMMERCIAL', 'Commercial'], ['RESIDENTIAL', 'Residential']]);
           case 'segment': return select('segment', 'Segment', [['MULTIFAMILY', 'Multifamily'], ['HOA', 'HOA'], ['HOTEL', 'Hotel'], ['SINGLE_FAMILY', 'Single family']]);
           case 'leadSource': return select('leadSource', 'Lead source', [['ROUTE', 'Route'], ['REFERRAL', 'Referral']]);
+          case 'lifecycleStatus': return select('lifecycleStatus', 'Commercial status', [
+            ['LEAD', 'Lead'], ['CLIENT', 'Client'], ['INACTIVE', 'Inactive'],
+          ], false);
           case 'managementCompanyName': return input('managementCompanyName', 'Management company');
           case 'serviceStartDate': return input('serviceStartDate', 'Service start date', 'date');
           case 'maintenanceChiefInfo': return input('maintenanceChiefInfo', 'Maintenance contact information');
@@ -2890,8 +2893,6 @@ function App() {
                 onEdit={startEditing}
                 canEdit={canEditProperty}
                 canEditSku={canEditSku}
-                historyRevision={propertyHistoryRevision}
-                onApproversSaved={() => setPropertyHistoryRevision(revision => revision + 1)}
                 onRetrySharePoint={() => void retrySharePointFolder()}
                 creatingSharePoint={creatingSharePointFolder}
               />

@@ -151,20 +151,6 @@
 }
 .property-inline-editor .property-card-editor-actions { justify-content: flex-start; gap: 5px; }
 .property-inline-editor .property-card-editor-actions button { min-height: 24px; padding: 3px 7px; font-size: 11px; }
-.property-change-history { grid-column: 1 / -1; }
-.property-change-history summary { color: #253650; font-size: 14px; font-weight: 650; cursor: pointer; }
-.property-change-history ol { display: grid; gap: 0; margin: 10px 0; padding: 0; list-style: none; }
-.property-change-history li {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-  gap: 5px 14px;
-  border-top: 1px solid #e0e6ef;
-  padding: 10px 0;
-  color: #354963;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.property-change-history li div { display: grid; gap: 2px; }
 .property-workspace .detail-card, .property-workspace .edit-panel { border-color: #dfe7f2; box-shadow: 0 2px 6px #1d385905; }
 @media (max-width: 1350px) {
   .property-workspace .property-header { flex-wrap: wrap; }

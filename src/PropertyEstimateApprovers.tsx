@@ -8,14 +8,13 @@ import './PropertyEstimateApprovers.css';
 type RecipientDraft = { id: number; email: string; name: string };
 type Draft = { recipients: RecipientDraft[]; comment: string };
 
-export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, editDisabled, inlineEdit, onSaved, className = '' }: {
+export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdit, editDisabled, inlineEdit, className = '' }: {
   propertyId: string;
   contacts: EstimatePropertyContact[];
   source: 'HOME' | 'COMMERCIAL';
   canEdit: boolean;
   editDisabled?: boolean;
   inlineEdit?: boolean;
-  onSaved?: () => void;
   className?: string;
 }) {
   const [directory, setDirectory] = useState<EstimateDirectoryEntry | null>();
@@ -89,7 +88,6 @@ export function PropertyEstimateApprovers({ propertyId, contacts, source, canEdi
       setDirectory(body);
       setDraft(null);
       setSaved(true);
-      onSaved?.();
     } catch (failure) {
       setError((failure as Error).message);
     } finally {

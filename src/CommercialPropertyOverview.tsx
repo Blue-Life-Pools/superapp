@@ -2,11 +2,10 @@ import type { ReactNode } from 'react';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { PropertyEstimateApprovers } from './PropertyEstimateApprovers';
 import { PropertyEditTarget } from './PropertyEditTarget';
-import { PropertyChangeHistory } from './PropertyChangeHistory';
 
 export type PropertyOverviewSection = 'journey' | 'information' | 'address' | 'contacts' | 'waterBodies' | 'sharepoint';
 
-export type PropertyOverviewField = 'name' | 'propertyType' | 'segment' | 'leadSource' | 'managementCompanyName'
+export type PropertyOverviewField = 'name' | 'propertyType' | 'segment' | 'leadSource' | 'lifecycleStatus' | 'managementCompanyName'
   | 'serviceStartDate' | 'sku' | 'maintenanceChiefInfo' | 'addressLine1' | 'city' | 'county' | 'stateZip';
 
 type OverviewProperty = {
@@ -20,13 +19,12 @@ type OverviewProperty = {
   waterBodies: Array<{ id: string; name: string; type: string; size: string | null; gallons: number | null }>;
 };
 
-export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, canEdit, canEditSku, onRetrySharePoint, creatingSharePoint, historyRevision, onApproversSaved }: {
+export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, canEdit, canEditSku, onRetrySharePoint, creatingSharePoint }: {
   property: OverviewProperty; serviceStart: string; defaultSku: string;
   formatLabel: (value: string | null) => string;
   editor: { section: PropertyOverviewSection; field: PropertyOverviewField | null; content: ReactNode } | null;
   onEdit: (section: PropertyOverviewSection, field?: PropertyOverviewField) => void;
   canEdit: boolean; canEditSku: boolean;
-  historyRevision: number; onApproversSaved: () => void;
   onRetrySharePoint: () => void; creatingSharePoint: boolean;
 }) {
   const status = property.lifecycleStatus === 'INACTIVE' ? 'Inactive' : property.lifecycleStatus === 'CLIENT' ? 'Client' : 'Lead';
@@ -34,7 +32,7 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
     { field: 'propertyType', label: 'Property Type', value: formatLabel(property.propertyType), icon: 'home' },
     { field: 'leadSource', label: 'Lead Source', value: formatLabel(property.leadSource), icon: 'tag' },
     { field: 'segment', label: 'Segment', value: formatLabel(property.segment), icon: 'layers' },
-    { label: 'Commercial Status', value: status, icon: 'users', status: true },
+    { field: 'lifecycleStatus', label: 'Commercial Status', value: status, icon: 'users' },
     { field: 'serviceStartDate', label: 'Service Start', value: serviceStart, icon: 'calendar' },
     { field: 'managementCompanyName', label: 'Management Company', value: property.managementCompany?.name || '—', icon: 'properties' },
     { field: 'sku', label: 'SKU', value: property.sku ?? defaultSku, icon: 'tag' },
@@ -62,9 +60,9 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
       <dl className="property-overview-fields">
         {fields.map(field => <div key={field.label}>
           <dt><WorkspaceIcon name={field.icon} /><span>{field.label}</span></dt>
-          <dd>{'status' in field ?
-            <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus.toLowerCase()}`}>{field.value}</span> :
-            fieldValue('information', field.field, field.label, field.value)}</dd>
+          <dd>{fieldValue('information', field.field, field.label, field.field === 'lifecycleStatus'
+            ? <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus.toLowerCase()}`}>{field.value}</span>
+            : field.value)}</dd>
         </div>)}
       </dl>
     </article>
@@ -92,7 +90,6 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
       {editor?.section === 'sharepoint' ? editor.content : property.sharepointFolderUrl ? <a className="property-folder-link" href={property.sharepointFolderUrl} target="_blank" rel="noreferrer"><WorkspaceIcon name="external" />Open Property Folder</a> : <div className="property-folder-pending"><p className="property-overview-empty">The SharePoint folder is not available yet.</p><button type="button" className="property-overview-edit" onClick={onRetrySharePoint} disabled={creatingSharePoint}>{creatingSharePoint ? 'Creating folder...' : 'Retry SharePoint'}</button></div>}
     </article>
     <PropertyEstimateApprovers propertyId={property.id} contacts={property.contacts} source="COMMERCIAL"
-      canEdit={canEdit && property.lifecycleStatus !== 'INACTIVE'} editDisabled={Boolean(editor)} inlineEdit onSaved={onApproversSaved} className="property-overview-section property-overview-estimate-approvers" />
-    {canEdit && <PropertyChangeHistory propertyId={property.id} revision={historyRevision} />}
+      canEdit={canEdit && property.lifecycleStatus !== 'INACTIVE'} editDisabled={Boolean(editor)} inlineEdit className="property-overview-section property-overview-estimate-approvers" />
   </section>;
 }
