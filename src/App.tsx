@@ -3411,7 +3411,7 @@ function App() {
 
       {canEditProperty && <nav className="commercial-view-tabs" aria-label="Commercial views">
         <button type="button" aria-pressed={!showingCommercialReport} onClick={() => setCommercialView('dashboard')}>Dashboard</button>
-        <button type="button" aria-pressed={showingCommercialReport} onClick={() => setCommercialView('report')}>Informe</button>
+        <button type="button" aria-pressed={showingCommercialReport} onClick={() => setCommercialView('report')}>Reports</button>
       </nav>}
 
       {isCreating && (
