@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { PropertyEstimateApprovers } from './PropertyEstimateApprovers';
 import { PropertyEditTarget } from './PropertyEditTarget';
+import { PropertyMonthlyFee } from './PropertyMonthlyFee';
 
 export type PropertyOverviewSection = 'journey' | 'information' | 'address' | 'contacts' | 'waterBodies' | 'sharepoint';
 
@@ -21,12 +22,13 @@ type OverviewProperty = {
   waterBodies: Array<{ id: string; name: string; type: string; size: string | null; gallons: number | null }>;
 };
 
-export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, canEdit, canEditSku, onRetrySharePoint, creatingSharePoint }: {
+export function CommercialPropertyOverview({ property, serviceStart, defaultSku, formatLabel, editor, onEdit, canEdit, canEditSku, canViewMonthlyFee, onRetrySharePoint, creatingSharePoint }: {
   property: OverviewProperty; serviceStart: string; defaultSku: string;
   formatLabel: (value: string | null) => string;
   editor: { section: PropertyOverviewSection; field: PropertyOverviewField | null; content: ReactNode } | null;
   onEdit: (section: PropertyOverviewSection, field?: PropertyOverviewField) => void;
   canEdit: boolean; canEditSku: boolean;
+  canViewMonthlyFee: boolean;
   onRetrySharePoint: () => void; creatingSharePoint: boolean;
 }) {
   const status = property.lifecycleStatus === 'INACTIVE' ? 'Inactive' : property.lifecycleStatus === 'CLIENT' ? 'Client' : 'Lead';
@@ -73,6 +75,10 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
             ? <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus.toLowerCase()}`}>{field.value}</span>
             : field.value)}</dd>
         </div>)}
+        {canViewMonthlyFee && <div>
+          <dt><WorkspaceIcon name="coins" /><span>Monthly Fee</span></dt>
+          <dd><PropertyMonthlyFee propertyId={property.id} /></dd>
+        </div>}
       </dl>
       <dl className="property-overview-fields property-service-dates">
         {serviceDates.map(field => <div key={field.field}>
