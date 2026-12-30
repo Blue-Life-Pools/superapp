@@ -2887,6 +2887,8 @@ body.sidebar-collapsed .app-page { padding-left: 62px; }
 .history-general-message { margin: 0 0 16px; padding: 10px 12px; border-radius: 9px; background: #eef8fb; color: #075477; font-size: 11px; line-height: 1.5; }
 .history-general-form { display: grid; gap: 18px; }
 .history-general-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.history-general-service-grid { grid-auto-flow: row dense; }
+.history-general-service-grid > .history-service-date { grid-column: 1; }
 .history-general-form-grid label { display: grid; min-width: 0; gap: 6px; }
 .history-general-form-grid label > span { color: #344054; font-size: 9px; font-weight: 800; text-transform: uppercase; }
 .history-general-form-grid input,
