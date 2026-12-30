@@ -76,6 +76,12 @@
 .commercial-service-report [data-tone="gain"] { color: #167342; }
 .commercial-service-report [data-tone="loss"] { color: #aa3844; }
 .commercial-report-movement { font-weight: 650; }
+.commercial-goal-table thead { background: #edf5ff; color: #284767; }
+.commercial-goal-table thead th:last-child { text-align: right; }
+.commercial-goal-table tr[data-goal-row="total"] { background: #203d65; color: #fff; }
+.commercial-goal-table tr[data-goal-row="progress"] { background: #edf7f1; color: #167342; }
+.commercial-goal-table tr[data-goal-row="remaining"] td { color: #aa3844; }
+.commercial-goal-table tr[data-goal-row] th { font-weight: 700; }
 .commercial-view-tabs button:focus-visible,
 .commercial-service-report :is(button, input):focus-visible { outline: 2px solid #3987dd; outline-offset: 2px; }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { API_URL, apiFetch } from './api';
+import { CommercialRevenueGoal } from './CommercialRevenueGoal';
 import './CommercialServiceReport.css';
 
 type ServiceMovement = {
@@ -124,5 +125,6 @@ export function CommercialServiceReport({ month, onMonthChange, onOpenProperty }
         </table>
       </div>}
     </div>}
+    <CommercialRevenueGoal />
   </section>;
 }
