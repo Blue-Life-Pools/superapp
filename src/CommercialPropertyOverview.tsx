@@ -6,12 +6,14 @@ import { PropertyEditTarget } from './PropertyEditTarget';
 export type PropertyOverviewSection = 'journey' | 'information' | 'address' | 'contacts' | 'waterBodies' | 'sharepoint';
 
 export type PropertyOverviewField = 'name' | 'propertyType' | 'segment' | 'leadSource' | 'lifecycleStatus' | 'managementCompanyName'
-  | 'serviceStartDate' | 'sku' | 'maintenanceChiefInfo' | 'addressLine1' | 'city' | 'county' | 'stateZip';
+  | 'serviceStartDate' | 'terminationNoticeDate' | 'lastServiceDate' | 'sku' | 'maintenanceChiefInfo'
+  | 'addressLine1' | 'city' | 'county' | 'stateZip';
 
 type OverviewProperty = {
   id: string;
   sku?: string | null;
   propertyType: string | null; segment: string | null; leadSource: string | null; lifecycleStatus: string;
+  terminationNoticeDate: string | null; lastServiceDate: string | null;
   managementCompany: { name: string } | null;
   addressLine1: string | null; city: string | null; county: string | null; state: string | null; zipCode: string | null;
   sharepointFolderUrl: string | null; maintenanceChiefInfo: string | null;
@@ -33,12 +35,19 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
     { field: 'leadSource', label: 'Lead Source', value: formatLabel(property.leadSource), icon: 'tag' },
     { field: 'segment', label: 'Segment', value: formatLabel(property.segment), icon: 'layers' },
     { field: 'lifecycleStatus', label: 'Commercial Status', value: status, icon: 'users' },
-    { field: 'serviceStartDate', label: 'Service Start', value: serviceStart, icon: 'calendar' },
     { field: 'managementCompanyName', label: 'Management Company', value: property.managementCompany?.name || '—', icon: 'properties' },
     { field: 'sku', label: 'SKU', value: property.sku ?? defaultSku, icon: 'tag' },
     ...(property.maintenanceChiefInfo || canEdit ? [{
       field: 'maintenanceChiefInfo', label: 'Maintenance Contact', value: property.maintenanceChiefInfo || '—', icon: 'users',
     } as const] : []),
+  ] as const;
+  const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  }) : '—';
+  const serviceDates = [
+    { field: 'serviceStartDate', label: 'Service Start', value: serviceStart },
+    { field: 'terminationNoticeDate', label: 'Termination Notice Date', value: dateLabel(property.terminationNoticeDate) },
+    { field: 'lastServiceDate', label: 'Last Service Date', value: dateLabel(property.lastServiceDate) },
   ] as const;
   const address = [
     { field: 'addressLine1', label: 'Address', value: property.addressLine1, icon: 'pin' },
@@ -63,6 +72,12 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
           <dd>{fieldValue('information', field.field, field.label, field.field === 'lifecycleStatus'
             ? <span className={`lifecycle-badge lifecycle-${property.lifecycleStatus.toLowerCase()}`}>{field.value}</span>
             : field.value)}</dd>
+        </div>)}
+      </dl>
+      <dl className="property-overview-fields property-service-dates">
+        {serviceDates.map(field => <div key={field.field}>
+          <dt><WorkspaceIcon name="calendar" /><span>{field.label}</span></dt>
+          <dd>{fieldValue('information', field.field, field.label, field.value)}</dd>
         </div>)}
       </dl>
     </article>

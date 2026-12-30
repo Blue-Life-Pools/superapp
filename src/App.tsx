@@ -194,6 +194,8 @@ type Property = {
   sku?: string | null;
   lifecycleStatus: string;
   serviceStartDate: string | null;
+  terminationNoticeDate: string | null;
+  lastServiceDate: string | null;
   leadSource: string | null;
   propertyType: string | null;
   segment: string | null;
@@ -230,6 +232,8 @@ type EditPropertyForm = {
   propertyType: string;
   segment: string;
   serviceStartDate: string;
+  terminationNoticeDate: string;
+  lastServiceDate: string;
   managementCompanyName: string;
 
   addressLine1: string;
@@ -242,7 +246,7 @@ type EditPropertyForm = {
   maintenanceChiefInfo: string;
 };
 
-type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate' | 'lifecycleStatus'>;
+type PropertyForm = Omit<EditPropertyForm, 'serviceStartDate' | 'terminationNoticeDate' | 'lastServiceDate' | 'lifecycleStatus'>;
 
 type ContactForm = {
   firstName: string;
@@ -371,6 +375,8 @@ function propertyToForm(
     propertyType: property.propertyType ?? '',
     segment: property.segment ?? '',
     serviceStartDate: property.serviceStartDate?.slice(0, 10) ?? '',
+    terminationNoticeDate: property.terminationNoticeDate?.slice(0, 10) ?? '',
+    lastServiceDate: property.lastServiceDate?.slice(0, 10) ?? '',
     managementCompanyName: property.managementCompany?.name ?? '',
 
     addressLine1: property.addressLine1 ?? '',
@@ -2692,6 +2698,11 @@ function App() {
           ], false);
           case 'managementCompanyName': return input('managementCompanyName', 'Management company');
           case 'serviceStartDate': return input('serviceStartDate', 'Service start date', 'date');
+          case 'terminationNoticeDate': return <>
+            {input('terminationNoticeDate', 'Termination notice date', 'date')}
+            {!editForm.lastServiceDate && <small>Last service defaults to 30 days after notice.</small>}
+          </>;
+          case 'lastServiceDate': return input('lastServiceDate', 'Last service date', 'date');
           case 'maintenanceChiefInfo': return input('maintenanceChiefInfo', 'Maintenance contact information');
           case 'sku': return input('sku', 'SKU');
           case 'addressLine1': return input('addressLine1', 'Address');
