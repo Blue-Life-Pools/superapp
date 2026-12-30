@@ -22,6 +22,7 @@ import './PropertyHistoryPage.css';
 import { WorkspaceIcon } from './WorkspaceIcon';
 import { SearchField } from './SearchField';
 import { CommercialDashboard, CommercialPeriodFilter } from './CommercialDashboard';
+import { CommercialServiceReport, currentCommercialReportMonth } from './CommercialServiceReport';
 import {
   CommercialColumnFilter, commercialColumnKeys, matchesCommercialColumns,
   type CommercialColumn, type CommercialColumnValues, type CommercialFilters,
@@ -704,6 +705,8 @@ function App() {
     useState('');
 
   const [commercialMonth, setCommercialMonth] = useState('all');
+  const [commercialView, setCommercialView] = useState<'dashboard' | 'report'>('dashboard');
+  const [commercialReportMonth, setCommercialReportMonth] = useState(currentCommercialReportMonth);
 
   const [proposalStatusFilter, setProposalStatusFilter] =
     useState<SalesActivityStatus | null>(null);
@@ -3387,6 +3390,7 @@ function App() {
     );
   }
 
+  const showingCommercialReport = canEditProperty && commercialView === 'report';
   return (
     <div className="page app-page commercial-workspace">
       {renderAppSidebar()}
@@ -3396,12 +3400,17 @@ function App() {
           <div className="commercial-page-title"><WorkspaceIcon name="chart" /><div><h1>Commercial Dashboard</h1><p>Property portfolio, proposals and commercial performance.</p></div></div>
         </div>
         <div className="header-actions commercial-header-actions">
-          <CommercialPeriodFilter month={commercialMonth} months={commercialMonths} onChange={setCommercialMonth} name="Commercial proposal period" />
+          {!showingCommercialReport && <CommercialPeriodFilter month={commercialMonth} months={commercialMonths} onChange={setCommercialMonth} name="Commercial proposal period" />}
           {renderProposalReminderCenter()}
           {appSession?.user.role !== 'CHEMICALS' && <button className="secondary-button commercial-trash-button" onClick={() => setShowDeleted(true)}><WorkspaceIcon name="trash" />Deleted Properties ({deletedProperties.length})</button>}
           {appSession?.user.role !== 'CHEMICALS' && <button className="primary-button" onClick={() => openCreateForm()}><WorkspaceIcon name="plus" />New Property</button>}
         </div>
       </header>
+
+      {canEditProperty && <nav className="commercial-view-tabs" aria-label="Commercial views">
+        <button type="button" aria-pressed={!showingCommercialReport} onClick={() => setCommercialView('dashboard')}>Dashboard</button>
+        <button type="button" aria-pressed={showingCommercialReport} onClick={() => setCommercialView('report')}>Informe</button>
+      </nav>}
 
       {isCreating && (
         <div className="modal-backdrop" role="presentation">
@@ -3786,6 +3795,8 @@ function App() {
         </div>
       )}
 
+      {showingCommercialReport ? <CommercialServiceReport month={commercialReportMonth}
+        onMonthChange={setCommercialReportMonth} onOpenProperty={id => void openProperty(id)} /> : <>
       <CommercialDashboard stats={dashboardStats} trend={commercialTrend} month={commercialMonth} months={commercialMonths} onMonthChange={setCommercialMonth} selectedStatus={proposalStatusFilter} onStatusChange={(status) => setProposalStatusFilter((current) => current === status ? null : status)} />
 
       <section className="properties-section">
@@ -3842,6 +3853,8 @@ function App() {
           </table>
         </div>
       </section>
+
+      </>}
 
       {detailLoading && (
         <div className="loading-overlay">
