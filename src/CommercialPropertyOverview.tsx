@@ -77,7 +77,7 @@ export function CommercialPropertyOverview({ property, serviceStart, defaultSku,
         </div>)}
         {canViewMonthlyFee && <div>
           <dt><WorkspaceIcon name="coins" /><span>Monthly Fee</span></dt>
-          <dd><PropertyMonthlyFee propertyId={property.id} /></dd>
+          <dd><PropertyMonthlyFee propertyId={property.id} canEdit={!editor} /></dd>
         </div>}
       </dl>
       <dl className="property-overview-fields property-service-dates">
